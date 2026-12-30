@@ -368,6 +368,27 @@
                         android:trackTint="#55FFB800" />
                 </LinearLayout>
 
+                <!-- Prefer H.265 / HEVC -->
+                <LinearLayout android:id="@+id/row_prefer_hevc" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="@string/settings_prefer_hevc_title"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="@string/settings_prefer_hevc_subtitle"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_prefer_hevc"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
                 <!-- User Agent -->
                 <LinearLayout
                     android:id="@+id/row_user_agent"

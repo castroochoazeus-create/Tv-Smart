@@ -11,6 +11,7 @@ object PlaybackSettings {
 
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_HW_DECODE = "hw_decode"
+    private const val KEY_PREFER_HEVC = "prefer_hevc"
     private const val KEY_BUFFER = "buffer_index"
     private const val KEY_QUALITY = "video_quality_index"
     private const val KEY_AUDIO_LANG = "audio_lang"
@@ -21,8 +22,8 @@ object PlaybackSettings {
     val BUFFER_SHORT = arrayOf("15s", "30s", "60s")
     private val BUFFER_MS = intArrayOf(15_000, 30_000, 60_000)
 
-    val QUALITY_LABELS = arrayOf("Auto", "1080p (Full HD)", "720p (HD)", "480p (SD)")
-    val QUALITY_SHORT = arrayOf("Auto", "1080p", "720p", "480p")
+    val QUALITY_LABELS = arrayOf("Auto (Máxima HD / H.265)", "1080p (Full HD)", "720p (HD)", "480p (SD)")
+    val QUALITY_SHORT = arrayOf("Auto HD", "1080p", "720p", "480p")
     private val QUALITY_HEIGHT = intArrayOf(Int.MAX_VALUE, 1080, 720, 480)
     private val QUALITY_WIDTH = intArrayOf(Int.MAX_VALUE, 1920, 1280, 854)
 
@@ -43,6 +44,9 @@ object PlaybackSettings {
 
     fun isHwDecode(c: Context) = prefs(c).getBoolean(KEY_HW_DECODE, true)
     fun setHwDecode(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_HW_DECODE, v).apply()
+
+    fun isPreferHevc(c: Context) = prefs(c).getBoolean(KEY_PREFER_HEVC, true)
+    fun setPreferHevc(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_PREFER_HEVC, v).apply()
 
     fun bufferIndex(c: Context) = prefs(c).getInt(KEY_BUFFER, 1).coerceIn(0, BUFFER_MS.size - 1)
     fun setBufferIndex(c: Context, i: Int) = prefs(c).edit().putInt(KEY_BUFFER, i).apply()

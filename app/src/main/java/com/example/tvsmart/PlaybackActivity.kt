@@ -174,6 +174,7 @@ class PlaybackActivity : AppCompatActivity() {
 
     private fun initViews() {
         playerView = findViewById(R.id.fullscreen_player_view)
+        playerView?.setShutterBackgroundColor(Color.BLACK)
         playerView?.setKeepContentOnPlayerReset(true)
         osdRoot = findViewById(R.id.playback_osd)
 
@@ -849,8 +850,11 @@ class PlaybackActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         recovery?.resume()
         val player = exoPlayer
-        if (player != null && player.playbackState == Player.STATE_IDLE && recovery?.currentUrl != null) {
-            recovery?.retryNow()
+        if (player != null) {
+            PlayerFactory.applyTrackPreferences(this, player)
+            if (player.playbackState == Player.STATE_IDLE && recovery?.currentUrl != null) {
+                recovery?.retryNow()
+            }
         }
         player?.play()
         uiHandler.removeCallbacks(progressRunnable)

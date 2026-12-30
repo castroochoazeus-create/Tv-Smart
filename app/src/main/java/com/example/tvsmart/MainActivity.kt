@@ -309,7 +309,9 @@ class MainActivity : AppCompatActivity() {
 
         fullscreenContainer = findViewById(R.id.fullscreen_container)
 
-        // Mantiene la última imagen durante una reconexión (evita pantallazos negros).
+        // Mantiene la última imagen durante una reconexión (evita pantallazos negros)
+        // y garantiza un shutter negro opaco para evitar tonos blanquecinos.
+        playerView.setShutterBackgroundColor(Color.BLACK)
         playerView.setKeepContentOnPlayerReset(true)
 
         playerCardContainer.setOnClickListener { onPlayerCardClicked() }
@@ -616,7 +618,7 @@ class MainActivity : AppCompatActivity() {
             else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
         if (::btnOsdAspect.isInitialized) btnOsdAspect.text = PlaybackSettings.ASPECT_SHORT[currentAspectIndex]
-        playerView.resizeMode = if (isFullscreen) mode else AspectRatioFrameLayout.RESIZE_MODE_FILL
+        playerView.resizeMode = mode
     }
 
     /** Pistas reales del canal: audio, subtítulos y calidad. */
@@ -2085,7 +2087,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (reloadIfActiveServerChanged()) return
-        if (exoPlayer == null) setupExoPlayer()
+        if (exoPlayer == null) setupExoPlayer() else PlayerFactory.applyTrackPreferences(this, exoPlayer!!)
         if (!catalogMode) recovery?.resume()
         // Al volver de Detalles/Reproductor se reanuda el canal que estaba sonando.
         if (!catalogMode && !isDestacadosActive() && currentChannel != null) {

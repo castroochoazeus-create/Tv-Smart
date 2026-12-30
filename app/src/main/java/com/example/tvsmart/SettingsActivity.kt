@@ -22,6 +22,7 @@ import com.example.tvsmart.db.AppDatabase
 import com.example.tvsmart.dialogs.IptvDialogHelper
 import com.example.tvsmart.parental.ParentalManager
 import com.example.tvsmart.player.PlaybackSettings
+import com.example.tvsmart.player.PlayerFactory
 import com.example.tvsmart.update.GitHubUpdateManager
 import com.example.tvsmart.util.NetworkDiagnostics
 import com.example.tvsmart.util.NotificationCenter
@@ -79,6 +80,7 @@ class SettingsActivity : AppCompatActivity() {
     // Playback views
     private lateinit var swAutoplay: Switch
     private lateinit var swHwDecode: Switch
+    private lateinit var swPreferHevc: Switch
     private lateinit var tvQualityValue: TextView
     private lateinit var tvBufferValue: TextView
     private lateinit var tvUserAgentValue: TextView
@@ -195,6 +197,7 @@ class SettingsActivity : AppCompatActivity() {
 
         swAutoplay = findViewById(R.id.sw_autoplay)
         swHwDecode = findViewById(R.id.sw_hw_decode)
+        swPreferHevc = findViewById(R.id.sw_prefer_hevc)
         tvQualityValue = findViewById(R.id.tv_quality_value)
         tvBufferValue = findViewById(R.id.tv_buffer_value)
         tvUserAgentValue = findViewById(R.id.tv_user_agent_value)
@@ -376,6 +379,19 @@ class SettingsActivity : AppCompatActivity() {
             toast(
                 if (enabled) "Decodificación por hardware activada (recomendado)"
                 else "Se priorizará la decodificación por software. Úsala solo si ves imagen verde o cortes."
+            )
+        }
+        row(R.id.row_prefer_hevc) {
+            val enabled = !PlaybackSettings.isPreferHevc(this)
+            PlaybackSettings.setPreferHevc(this, enabled)
+            loadPlaybackSettings()
+            val hwReady = PlayerFactory.hasHardwareHevcDecoder()
+            toast(
+                when {
+                    !enabled -> "Preferencia H.265 desactivada: se priorizará H.264"
+                    hwReady -> "H.265 (HEVC) activado por hardware con respaldo H.264"
+                    else -> "Este equipo no reporta decodificador H.265 por hardware; se usará H.264 como prioridad"
+                }
             )
         }
         row(R.id.row_user_agent) { pickUserAgent() }
@@ -575,6 +591,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun loadPlaybackSettings() {
         swAutoplay.isChecked = PlaybackSettings.isAutoplay(this)
         swHwDecode.isChecked = PlaybackSettings.isHwDecode(this)
+        swPreferHevc.isChecked = PlaybackSettings.isPreferHevc(this)
         tvQualityValue.text = PlaybackSettings.QUALITY_SHORT[PlaybackSettings.qualityIndex(this)]
         tvBufferValue.text = PlaybackSettings.BUFFER_SHORT[PlaybackSettings.bufferIndex(this)]
         tvUserAgentValue.text = UserAgentManager.getUserAgent(this)

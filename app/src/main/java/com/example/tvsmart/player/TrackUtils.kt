@@ -2,6 +2,7 @@ package com.example.tvsmart.player
 
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import java.util.Locale
@@ -74,7 +75,9 @@ object TrackUtils {
     }
 
     fun videoOptions(player: Player): List<TrackOption> {
-        val tracks = mutableListOf<TrackOption>()
+        data class Candidate(val height: Int, val isHevc: Boolean, val bitrate: Int, val option: TrackOption)
+
+        val candidates = mutableListOf<Candidate>()
         val hasOverride = player.trackSelectionParameters.overrides.keys.any { it.type == C.TRACK_TYPE_VIDEO }
         for (group in player.currentTracks.groups) {
             if (group.type != C.TRACK_TYPE_VIDEO) continue
@@ -83,33 +86,80 @@ object TrackUtils {
                 val format = group.getTrackFormat(i)
                 if (format.height <= 0) continue
                 val trackGroup = group.mediaTrackGroup
-                tracks += TrackOption(
-                    "${format.height}p" + if (format.bitrate > 0) " · ${format.bitrate / 1000} kbps" else "",
-                    hasOverride && group.isTrackSelected(i)
-                ) { p ->
-                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                        .setOverrideForType(TrackSelectionOverride(trackGroup, i))
-                        .build()
+                val codec = codecLabel(format.sampleMimeType) ?: codecLabel(format.codecs)
+                val parts = buildList {
+                    add("${format.height}p")
+                    if (codec != null) add(codec)
+                    if (format.bitrate > 0) add("${format.bitrate / 1000} kbps")
                 }
+                val isHevc = codec == "H.265"
+                candidates += Candidate(
+                    height = format.height,
+                    isHevc = isHevc,
+                    bitrate = format.bitrate,
+                    option = TrackOption(
+                        parts.joinToString(" · "),
+                        hasOverride && group.isTrackSelected(i)
+                    ) { p ->
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .setOverrideForType(TrackSelectionOverride(trackGroup, i))
+                            .build()
+                    }
+                )
             }
         }
-        if (tracks.size <= 1) return emptyList()
-        return listOf(TrackOption("Automática", !hasOverride) { p ->
+        if (candidates.size <= 1) return emptyList()
+        val sorted = candidates
+            .sortedWith(
+                compareByDescending<Candidate> { it.height }
+                    .thenByDescending { it.isHevc }
+                    .thenByDescending { it.bitrate }
+            )
+            .map { it.option }
+        return listOf(TrackOption("Automática (HD / H.265)", !hasOverride) { p ->
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .build()
-        }) + tracks
+        }) + sorted
     }
 
-    /** Insignia de calidad real del video que se está reproduciendo. */
+    /** Insignia de calidad y códec real del video que se está reproduciendo. */
     fun qualityBadge(player: Player): String? {
         val height = player.videoSize.height
         if (height <= 0) return null
-        return when {
+        val resolution = when {
             height >= 2000 -> "4K UHD"
             height >= 1000 -> "1080p FHD"
             height >= 700 -> "720p HD"
             else -> "${height}p SD"
+        }
+        val codec = selectedVideoCodecLabel(player)
+        return if (codec != null) "$resolution · $codec" else resolution
+    }
+
+    /** Etiqueta legible del códec de video seleccionado actualmente. */
+    fun selectedVideoCodecLabel(player: Player): String? {
+        for (group in player.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_VIDEO) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSelected(i)) continue
+                val f = group.getTrackFormat(i)
+                return codecLabel(f.sampleMimeType) ?: codecLabel(f.codecs)
+            }
+        }
+        return null
+    }
+
+    internal fun codecLabel(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val lower = raw.lowercase(Locale.ROOT)
+        return when {
+            lower == MimeTypes.VIDEO_H265 || lower.contains("hevc") || lower.contains("hvc1") || lower.contains("hev1") -> "H.265"
+            lower == MimeTypes.VIDEO_H264 || lower.contains("avc") || lower.contains("h264") -> "H.264"
+            lower == MimeTypes.VIDEO_AV1 || lower.contains("av01") -> "AV1"
+            lower == MimeTypes.VIDEO_VP9 || lower.contains("vp9") || lower.contains("vp09") -> "VP9"
+            lower == MimeTypes.VIDEO_MPEG2 || lower.contains("mpeg2") -> "MPEG-2"
+            else -> null
         }
     }
 
