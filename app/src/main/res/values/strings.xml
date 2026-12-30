@@ -1,0 +1,62 @@
+<resources>
+    <string name="app_name">Smart IPTV</string>
+    <string name="iptv_logo_title">SMART IPTV</string>
+    <string name="action_search">Buscar</string>
+    <string name="action_filter">Filtro</string>
+    <string name="action_history">Historial</string>
+    <string name="action_account">Cuenta</string>
+    <string name="action_notifications">Notificaciones</string>
+    <string name="action_network">Red</string>
+    <string name="action_cast">Pantalla</string>
+    <string name="action_fullscreen">Pantalla Completa</string>
+    <string name="action_exit_fullscreen">Salir de pantalla completa</string>
+    <string name="action_scroll_up">Subir canales</string>
+    <string name="action_scroll_down">Bajar canales</string>
+    <string name="default_clock">12:00 PM</string>
+    <string name="live_indicator">EN VIVO</string>
+
+    <!-- Xtream Codes Login & Account -->
+    <string name="xtream_login_title">Conexión Xtream Codes</string>
+    <string name="xtream_login_subtitle">Ingresa los datos proporcionados por tu proveedor de IPTV:</string>
+    <string name="xtream_label_server">URL del Servidor:</string>
+    <string name="xtream_hint_server">http://servidor.com:8080</string>
+    <string name="xtream_label_username">Usuario:</string>
+    <string name="xtream_hint_username">Nombre de usuario</string>
+    <string name="xtream_label_password">Contraseña:</string>
+    <string name="xtream_hint_password">••••••••</string>
+    <string name="xtream_btn_demo">Usar Demo</string>
+    <string name="xtream_btn_cancel">Cancelar</string>
+    <string name="xtream_btn_connect">Conectar</string>
+    <string name="xtream_btn_logout">Cerrar Sesión</string>
+
+    <!-- Dialog Titles & Texts -->
+    <string name="dialog_search_title">Buscar Canales y Contenido</string>
+    <string name="dialog_search_hint">Escribe el canal o película a buscar…</string>
+    <string name="dialog_history_title">Historial de Reproducción</string>
+    <string name="dialog_account_title">Información de Cuenta</string>
+    <string name="dialog_notifications_title">Notificaciones del Sistema</string>
+    <string name="dialog_network_title">Estado de Conexión de Red</string>
+    <string name="dialog_close">Cerrar</string>
+
+    <string name="browse_title">Videos by Your Company</string>
+    <string name="related_movies">Related Videos</string>
+    <string name="grid_view">Grid View</string>
+    <string name="error_fragment">Error Fragment</string>
+    <string name="personal_settings">Personal Settings</string>
+    <string name="watch_trailer_1">Watch trailer</string>
+    <string name="watch_trailer_2">FREE</string>
+    <string name="rent_1">Rent By Day</string>
+    <string name="rent_2">From $1.99</string>
+    <string name="buy_1">Buy and Own</string>
+    <string name="buy_2">AT $9.99</string>
+    <string name="movie">Movie</string>
+    <string name="error_fragment_message">An error occurred</string>
+    <string name="dismiss_error">Dismiss</string>
+
+    <!-- GitHub Updates -->
+    <string name="settings_updates_title">Actualizaciones desde GitHub</string>
+    <string name="settings_updates_subtitle">Buscar nuevas versiones publicadas en GitHub Releases</string>
+    <string name="settings_updates_action">Comprobar</string>
+    <string name="settings_auto_update_title">Comprobar al Iniciar</string>
+    <string name="settings_auto_update_subtitle">Avisar automáticamente si existe una nueva versión en GitHub</string>
+</resources>

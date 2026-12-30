@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Color de acento del tema seleccionado en Ajustes > Apariencia -->
+    <attr name="tvAccent" format="color" />
+    <!-- Acento translúcido para estados "seleccionado" -->
+    <attr name="tvAccentSoft" format="color" />
+    <!-- Acento claro para bordes de selección -->
+    <attr name="tvAccentLight" format="color" />
+</resources>

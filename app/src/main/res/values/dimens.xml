@@ -1,0 +1,5 @@
+<resources>
+    <!-- Compact menu stays fully to the left of the player, which starts at 96dp. -->
+    <dimen name="menu_icon_only_width">66dp</dimen>
+    <dimen name="menu_expanded_width">165dp</dimen>
+</resources>

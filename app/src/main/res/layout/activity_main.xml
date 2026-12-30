@@ -1,0 +1,761 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_christmas_main"
+    android:keepScreenOn="true">
+
+    <!-- Christmas animated background -->
+    <com.example.tvsmart.view.ChristmasSnowView
+        android:id="@+id/christmas_snow_view"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Dynamic artwork background for Explore / Catalog / Destacados -->
+    <ImageView
+        android:id="@+id/iv_explore_backdrop"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:id="@+id/explore_backdrop_scrim"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_backdrop_scrim"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- TOP BAR -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/top_bar"
+        android:layout_width="0dp"
+        android:layout_height="44dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <!-- App Title (Left) -->
+        <LinearLayout
+            android:id="@+id/btn_app_logo"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_top_icon_selector"
+            android:clickable="true"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:gravity="center_vertical"
+            android:nextFocusRight="@+id/btn_search"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="8dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <ImageView
+                android:layout_width="145dp"
+                android:layout_height="32dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/iptv_logo_title"
+                android:scaleType="fitCenter"
+                android:src="@drawable/tv_title_logo" />
+        </LinearLayout>
+
+        <!-- Action Icons & Clock (Right) -->
+        <LinearLayout
+            android:id="@+id/top_actions_container"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <!-- Search -->
+            <ImageButton
+                android:id="@+id/btn_search"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_search"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusDown="@+id/player_card_container"
+                android:nextFocusRight="@+id/btn_filter"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_search"
+                app:tint="@color/white" />
+
+            <!-- Filter -->
+            <ImageButton
+                android:id="@+id/btn_filter"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_filter"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusDown="@+id/player_card_container"
+                android:nextFocusLeft="@+id/btn_search"
+                android:nextFocusRight="@+id/btn_history"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_filter"
+                app:tint="@color/white" />
+
+            <!-- History -->
+            <ImageButton
+                android:id="@+id/btn_history"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_history"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusDown="@+id/player_card_container"
+                android:nextFocusLeft="@+id/btn_filter"
+                android:nextFocusRight="@+id/btn_account"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_history"
+                app:tint="@color/white" />
+
+            <!-- User / Account -->
+            <ImageButton
+                android:id="@+id/btn_account"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_account"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusDown="@+id/rv_channels"
+                android:nextFocusLeft="@+id/btn_history"
+                android:nextFocusRight="@+id/btn_notifications"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_account"
+                app:tint="@color/white" />
+
+            <!-- Notifications -->
+            <ImageButton
+                android:id="@+id/btn_notifications"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_notifications"
+                android:focusable="true"
+                android:nextFocusDown="@+id/rv_channels"
+                android:nextFocusLeft="@+id/btn_account"
+                android:nextFocusRight="@+id/btn_network"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_notifications"
+                app:tint="@color/white" />
+
+            <!-- Divider -->
+            <View
+                android:layout_width="1dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="8dp"
+                android:background="#33FFFFFF" />
+
+            <!-- Network / WiFi -->
+            <ImageButton
+                android:id="@+id/btn_network"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_network"
+                android:focusable="true"
+                android:nextFocusDown="@+id/rv_channels"
+                android:nextFocusLeft="@+id/btn_notifications"
+                android:nextFocusRight="@+id/btn_cast"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_wifi"
+                app:tint="@color/white" />
+
+            <!-- Cast / Screen -->
+            <ImageButton
+                android:id="@+id/btn_cast"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_cast"
+                android:focusable="true"
+                android:nextFocusDown="@+id/rv_channels"
+                android:nextFocusLeft="@+id/btn_network"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_screen"
+                app:tint="@color/white" />
+
+            <!-- Real-time 12-hour Clock -->
+            <TextView
+                android:id="@+id/tv_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="@string/default_clock"
+                android:textColor="@color/white"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- MAIN CONTENT CONTAINER (Below Top Bar) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/dashboard_content"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:paddingBottom="10dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/top_bar">
+
+        <!-- CENTER: Video Player Card Container (16:9 aspect ratio, properly sized) -->
+        <FrameLayout
+            android:id="@+id/player_card_container"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="96dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_channel_item_selector"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusLeft="@+id/rv_menu"
+            android:nextFocusRight="@+id/rv_channels"
+            android:nextFocusUp="@+id/btn_search"
+            android:padding="2dp"
+            app:layout_constraintDimensionRatio="16:9"
+            app:layout_constraintVertical_bias="0.5"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/channel_list_container"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <!-- Media3 PlayerView -->
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/player_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/black"
+                app:resize_mode="fill"
+                app:surface_type="surface_view"
+                app:use_controller="false" />
+
+            <!-- Buffering / Loading Indicator -->
+            <ProgressBar
+                android:id="@+id/player_loading"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:visibility="gone" />
+
+            <!-- Destacados Auto-Sliding Banner (3 seconds) -->
+            <ImageView
+                android:id="@+id/iv_destacados_banner"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/tv_destacados_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="#A0000000"
+                android:padding="12dp"
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="Película Destacada • 2024" />
+
+            <!-- Bottom Channel & EPG Info Banner Overlay -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/player_info_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="66dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_player_overlay"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp">
+
+                <!-- Channel Name + Current EPG Program -->
+                <LinearLayout
+                    android:id="@+id/layout_epg_top"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    app:layout_constraintEnd_toStartOf="@id/btn_fullscreen"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <TextView
+                        android:id="@+id/tv_player_channel_name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/white"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        tools:text="CARACOL COL HD" />
+
+                    <TextView
+                        android:id="@+id/tv_epg_current_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        tools:text="• Noticias del Mundo" />
+
+                    <TextView
+                        android:id="@+id/tv_epg_time_range"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        tools:text="10:00 - 11:30" />
+                </LinearLayout>
+
+                <!-- EPG Program Progress Bar -->
+                <ProgressBar
+                    android:id="@+id/pb_epg_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="4dp"
+                    android:max="100"
+                    android:progress="65"
+                    android:progressTint="@color/accent_primary"
+                    app:layout_constraintEnd_toStartOf="@id/btn_fullscreen"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/layout_epg_top" />
+
+                <!-- Next EPG Program -->
+                <TextView
+                    android:id="@+id/tv_epg_next_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/btn_fullscreen"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/pb_epg_progress"
+                    tools:text="Siguiente: El Desafío (11:30 AM)" />
+
+                <!-- Fullscreen button -->
+                <ImageButton
+                    android:id="@+id/btn_fullscreen"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_top_icon_selector"
+                    android:clickable="true"
+                    android:contentDescription="@string/action_fullscreen"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_fullscreen"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="@color/white" />
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+        </FrameLayout>
+
+        <!-- LEFT COLUMN: Categories Navigation Menu (Floats over player transparently without shaded box) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_menu"
+            android:layout_width="165dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="14dp"
+            android:layout_marginTop="42dp"
+            android:layout_marginBottom="6dp"
+            android:background="@android:color/transparent"
+            android:elevation="6dp"
+            android:clipToPadding="false"
+            android:descendantFocusability="afterDescendants"
+            android:nextFocusRight="@+id/player_card_container"
+            android:nextFocusUp="@+id/btn_search"
+            android:overScrollMode="never"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:listitem="@layout/item_menu" />
+
+        <!-- RIGHT COLUMN: 8 Channels List with Up / Down Arrows.
+             Alineada con el menú (rv_menu): mismo margen superior (42dp),
+             ancho compacto y altura = flechas (44dp) + 8 filas (352dp) = 396dp. -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/channel_list_container"
+            android:layout_width="185dp"
+            android:layout_height="396dp"
+            android:layout_marginTop="42dp"
+            android:layout_marginEnd="14dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <!-- Up Arrow (▲) -->
+            <ImageButton
+                android:id="@+id/btn_arrow_up"
+                android:layout_width="0dp"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_scroll_up"
+                android:focusable="true"
+                android:nextFocusDown="@+id/rv_channels"
+                android:nextFocusLeft="@+id/player_card_container"
+                android:nextFocusUp="@+id/btn_account"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_arrow_up"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="@color/white" />
+
+            <!-- RecyclerView showing 8 channels (8 filas x 44dp = 352dp) -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_channels"
+                android:layout_width="match_parent"
+                android:layout_height="352dp"
+                android:clipToPadding="false"
+                android:descendantFocusability="afterDescendants"
+                android:nextFocusDown="@+id/btn_arrow_down"
+                android:nextFocusLeft="@+id/player_card_container"
+                android:nextFocusUp="@+id/btn_arrow_up"
+                android:overScrollMode="never"
+                app:layout_constraintBottom_toTopOf="@id/btn_arrow_down"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btn_arrow_up"
+                tools:listitem="@layout/item_channel" />
+
+            <!-- Down Arrow (▼) -->
+            <ImageButton
+                android:id="@+id/btn_arrow_down"
+                android:layout_width="0dp"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_top_icon_selector"
+                android:clickable="true"
+                android:contentDescription="@string/action_scroll_down"
+                android:focusable="true"
+                android:nextFocusLeft="@+id/player_card_container"
+                android:nextFocusUp="@+id/rv_channels"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_arrow_down"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:tint="@color/white" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- CATÁLOGO: tarjetas verticales de Películas y Series (ocupa el área del reproductor) -->
+        <LinearLayout
+            android:id="@+id/catalog_container"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="6dp"
+            android:descendantFocusability="afterDescendants"
+            android:orientation="vertical"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/rv_menu"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_catalog_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎬 Películas"
+                    android:textColor="@color/white"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_catalog_subtitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <ProgressBar
+                    android:id="@+id/pb_catalog_loading"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:indeterminate="true"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_catalog_empty"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_catalog"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:descendantFocusability="afterDescendants"
+                android:overScrollMode="never"
+                android:paddingStart="8dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="18dp"
+                tools:listitem="@layout/item_catalog_card" />
+        </LinearLayout>
+
+        <!-- DESTACADOS: tarjetas horizontales (reemplaza al reproductor y la lista de canales) -->
+        <LinearLayout
+            android:id="@+id/destacados_container"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="6dp"
+            android:descendantFocusability="afterDescendants"
+            android:orientation="vertical"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/rv_menu"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🔥 DESTACADOS"
+                    android:textColor="@color/white"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_destacados_subtitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Lo mejor y más reciente de tu servidor"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <ProgressBar
+                    android:id="@+id/pb_destacados_loading"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:indeterminate="true"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_destacados_empty"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- Fila: Películas -->
+            <LinearLayout
+                android:id="@+id/section_destacados_movies"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎬 Películas destacadas"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_destacados_movies"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="4dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="14dp"
+                    tools:listitem="@layout/item_featured_banner" />
+            </LinearLayout>
+
+            <!-- Fila: 시리즈 -->
+            <LinearLayout
+                android:id="@+id/section_destacados_series"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📺 Series destacadas"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_destacados_series"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="4dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="14dp"
+                    tools:listitem="@layout/item_featured_banner" />
+            </LinearLayout>
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- FULLSCREEN UI OVERLAY: el video sigue en player_view para no recrear la superficie. -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/fullscreen_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@android:color/transparent"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <include
+            android:id="@+id/fullscreen_osd"
+            layout="@layout/layout_player_osd"
+            android:visibility="gone" />
+
+        <include
+            android:id="@+id/live_channels_panel"
+            layout="@layout/layout_live_channels_panel"
+            android:layout_width="360dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="24dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- A la izquierda de la barra de canales; al abrirse, MainActivity la desplaza a la derecha. -->
+        <include
+            android:id="@+id/live_categories_panel"
+            layout="@layout/layout_live_categories_panel"
+            android:layout_width="240dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="24dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,931 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="#0D0D0D">
+
+    <!-- Left nav panel -->
+    <LinearLayout
+        android:id="@+id/settings_nav_panel"
+        android:layout_width="260dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="#151515"
+        android:padding="16dp">
+
+        <!-- App logo + title -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="32dp"
+            android:layout_marginTop="8dp">
+
+            <ImageView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:src="@drawable/ic_app_logo"
+                android:tint="@color/gold_rating" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="CONFIGURACIÓN"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08" />
+        </LinearLayout>
+
+        <!-- Nav items -->
+        <TextView android:id="@+id/nav_profile"
+            style="@style/SettingsNavItem"
+            android:text="👤  Perfil de Usuario" />
+
+        <TextView android:id="@+id/nav_playback"
+            style="@style/SettingsNavItem"
+            android:text="▶  Reproducción"
+            android:layout_marginTop="4dp" />
+
+        <TextView android:id="@+id/nav_parental"
+            style="@style/SettingsNavItem"
+            android:text="🔒  Control Parental"
+            android:layout_marginTop="4dp" />
+
+        <TextView android:id="@+id/nav_network"
+            style="@style/SettingsNavItem"
+            android:text="📶  Red y Conexión"
+            android:layout_marginTop="4dp" />
+
+        <TextView android:id="@+id/nav_notifications"
+            style="@style/SettingsNavItem"
+            android:text="🔔  Notificaciones"
+            android:layout_marginTop="4dp" />
+
+        <TextView android:id="@+id/nav_appearance"
+            style="@style/SettingsNavItem"
+            android:text="🎨  Apariencia"
+            android:layout_marginTop="4dp" />
+
+        <TextView android:id="@+id/nav_about"
+            style="@style/SettingsNavItem"
+            android:text="ℹ  Acerca de"
+            android:layout_marginTop="4dp" />
+
+        <View android:layout_width="match_parent" android:layout_height="1dp"
+            android:background="#22FFFFFF"
+            android:layout_marginVertical="16dp" />
+
+        <TextView android:id="@+id/nav_logout"
+            style="@style/SettingsNavItem"
+            android:text="🚪  Cerrar Sesión"
+            android:textColor="#FF5252" />
+
+    </LinearLayout>
+
+    <!-- Right content area -->
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:padding="32dp">
+
+        <!-- Profile panel -->
+        <ScrollView
+            android:id="@+id/panel_profile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Perfil de Usuario"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <!-- Avatar + info -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="#1AFFFFFF"
+                    android:padding="20dp"
+                    android:layout_marginBottom="24dp">
+
+                    <TextView
+                        android:id="@+id/tv_avatar"
+                        android:layout_width="80dp"
+                        android:layout_height="80dp"
+                        android:text="👤"
+                        android:textSize="40sp"
+                        android:gravity="center"
+                        android:background="?attr/tvAccentSoft" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="20dp">
+
+                        <TextView
+                            android:id="@+id/tv_profile_username"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Usuario"
+                            android:textColor="#FFFFFF"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_profile_server"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Servidor: No conectado"
+                            android:textColor="#88FFFFFF"
+                            android:textSize="13sp"
+                            android:layout_marginTop="4dp" />
+
+                        <TextView
+                            android:id="@+id/tv_profile_expiry"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Vence: —"
+                            android:textColor="@color/gold_rating"
+                            android:textSize="13sp"
+                            android:layout_marginTop="2dp" />
+
+                        <TextView
+                            android:id="@+id/tv_profile_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="● Activo"
+                            android:textColor="#4CAF50"
+                            android:textSize="13sp"
+                            android:layout_marginTop="4dp" />
+                    </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btn_change_account"
+                        android:layout_width="140dp"
+                        android:layout_height="40dp"
+                        android:text="Cambiar Cuenta"
+                        android:textSize="12sp"
+                        android:textColor="#FFFFFF"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/bg_menu_item_selector" />
+                </LinearLayout>
+
+                <!-- Account details grid -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Detalles de la Cuenta"
+                    android:textColor="#BBFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="12dp" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_account_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false" />
+
+                <!-- Stats row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="24dp">
+
+                    <LinearLayout android:id="@+id/stat_favorites"
+                        style="@style/StatCard"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/bg_menu_item_selector"
+                        android:layout_marginEnd="8dp">
+                        <TextView android:id="@+id/tv_stat_fav_count"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="@color/gold_rating"
+                            android:textSize="32sp"
+                            android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Favoritos"
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/stat_history"
+                        style="@style/StatCard"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/bg_menu_item_selector"
+                        android:layout_marginEnd="8dp">
+                        <TextView android:id="@+id/tv_stat_history_count"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="?attr/tvAccent"
+                            android:textSize="32sp"
+                            android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Historial"
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/stat_max_connections"
+                        style="@style/StatCard"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:background="@drawable/bg_menu_item_selector">
+                        <TextView android:id="@+id/tv_stat_connections"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="1"
+                            android:textColor="#4CAF50"
+                            android:textSize="32sp"
+                            android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Conexiones"
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Playback panel -->
+        <ScrollView
+            android:id="@+id/panel_playback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Configuración de Reproducción"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <!-- Quality setting -->
+                <LinearLayout android:id="@+id/row_quality" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Calidad de Video"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Selecciona la calidad de reproducción"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_quality_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Auto" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Buffer size -->
+                <LinearLayout android:id="@+id/row_buffer" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Tamaño de Buffer"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Ajuste para conexiones lentas"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_buffer_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="30s" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Auto play -->
+                <LinearLayout android:id="@+id/row_autoplay" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Reproducción Automática"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Reproducir automáticamente al abrir"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_autoplay"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <!-- Hardware decode -->
+                <LinearLayout android:id="@+id/row_hw_decode" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Decodificación por Hardware"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Mejora el rendimiento en TV"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_hw_decode"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <!-- User Agent -->
+                <LinearLayout
+                    android:id="@+id/row_user_agent"
+                    style="@style/SettingRow"
+                    android:clickable="true"
+                    android:focusable="true">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="User-Agent de Conexión"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Agente de usuario para peticiones HTTP y reproductor"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_user_agent_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Ultramax-v7.0" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Manage Categories -->
+                <LinearLayout
+                    android:id="@+id/row_manage_categories"
+                    style="@style/SettingRow"
+                    android:clickable="true"
+                    android:focusable="true">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Gestionar Categorías del Menú"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Ocultar o mostrar categorías en la barra lateral"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Configurar" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Parental panel -->
+        <ScrollView
+            android:id="@+id/panel_parental"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Control Parental"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <!-- Enable parental control -->
+                <LinearLayout android:id="@+id/row_parental_enabled" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Activar Control Parental"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Protege el contenido para adultos"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_parental_enabled"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <!-- PIN setup -->
+                <LinearLayout android:id="@+id/row_pin" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="PIN de Seguridad"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Establece o cambia el PIN de 4 dígitos"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btn_change_pin"
+                        android:layout_width="120dp"
+                        android:layout_height="38dp"
+                        android:text="Cambiar PIN"
+                        android:textSize="12sp"
+                        android:textColor="#FFFFFF"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:background="@drawable/bg_accent_button" />
+                </LinearLayout>
+
+                <!-- Age rating -->
+                <LinearLayout android:id="@+id/row_age_rating" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Clasificación Máxima"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Bloquear contenido para mayores de..."
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_age_rating"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="PG-13" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Kids mode -->
+                <LinearLayout android:id="@+id/row_kids_mode" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Modo Kids"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Solo muestra contenido para niños en Kids"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_kids_mode"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+
+        <!-- Red y Conexión panel -->
+        <ScrollView
+            android:id="@+id/panel_network"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Red y Conexión"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <TextView
+                    android:id="@+id/tv_network_info"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#1AFFFFFF"
+                    android:padding="16dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Estado de red"
+                    android:textColor="#DDFFFFFF"
+                    android:textSize="13sp"
+                    android:layout_marginBottom="12dp" />
+
+                <LinearLayout android:id="@+id/row_speed_test" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Probar Conexión con el Servidor"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Mide el tiempo de respuesta del servidor IPTV"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_speed_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Probar" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_timeout" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Tiempo de Espera de Conexión"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Cuánto esperar al servidor antes de reintentar"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_timeout_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="20s" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_network_user_agent" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="User-Agent de Conexión"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Agente de usuario para peticiones HTTP y reproductor"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_network_ua_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Ultramax-v7.0" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Notificaciones panel -->
+        <ScrollView
+            android:id="@+id/panel_notifications"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Notificaciones"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <LinearLayout android:id="@+id/row_notify_episodes" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Episodios Nuevos"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Avisar cuando una serie seguida tenga episodios nuevos"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_notify_episodes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_notify_expiry" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Vencimiento de la Cuenta"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Avisar al iniciar si la suscripción vence en 7 días o menos"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_notify_expiry"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_notify_toasts" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Mensajes de Carga"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Mostrar mensajes como «N canales cargados»"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_notify_toasts"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_notify_check" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Revisar Novedades Ahora"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Consulta el servidor por episodios nuevos de tus series"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_notify_followed"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="0 series" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Apariencia panel -->
+        <ScrollView
+            android:id="@+id/panel_appearance"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Apariencia"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="24dp" />
+
+                <LinearLayout android:id="@+id/row_theme" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Tema de Color"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Color de acento de menús, botones y selección"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_theme_value"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Azul Clásico" android:textColor="@color/gold_rating"
+                        android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_clock_format" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Reloj de 24 Horas"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Muestra la hora como 18:30 en lugar de 06:30 PM"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_clock_24h"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:checked="false"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/row_channel_logos" style="@style/SettingRow">
+                    <LinearLayout style="@style/SettingRowLeft">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Logos de Canales"
+                            android:textColor="#FFFFFF" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Muestra el logo del canal en la lista (desactívalo en equipos lentos)"
+                            android:textColor="#77FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <android.widget.Switch
+                        android:id="@+id/sw_channel_logos"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:checked="true"
+                        android:thumbTint="@color/gold_rating"
+                        android:trackTint="#55FFB800" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- About panel (desplazable: incluye la información legal; ▲▼ recorren cada sección) -->
+        <ScrollView
+            android:id="@+id/panel_about"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="12dp"
+                android:paddingBottom="24dp">
+
+                <ImageView
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:layout_marginBottom="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/tv_logo" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SMART IPTV PLAYER"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_about_version"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Edición Android TV"
+                    android:textColor="@color/gold_rating"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Reproductor de canales en vivo, películas, series y EPG XMLTV"
+                    android:textColor="#A0FFFFFF"
+                    android:textSize="12sp" />
+
+                <View
+                    android:layout_width="220dp"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="14dp"
+                    android:background="#22FFFFFF" />
+
+                <TextView
+                    android:id="@+id/tv_about_engine"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Motor de Reproducción: Media3 ExoPlayer\nProtocolos: Xtream Codes API, XMLTV EPG\nFormatos Soportados: HLS (m3u8), MPEG-TS, MP4"
+                    android:textColor="#88FFFFFF"
+                    android:textSize="12.5sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="20dp">
+
+                    <LinearLayout
+                        android:id="@+id/row_check_updates"
+                        style="@style/SettingRow">
+
+                        <LinearLayout style="@style/SettingRowLeft">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_updates_title"
+                                android:textColor="#FFFFFF"
+                                android:textSize="15sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_updates_subtitle"
+                                android:textColor="#77FFFFFF"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_update_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_updates_action"
+                            android:textColor="@color/gold_rating"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_auto_update"
+                        style="@style/SettingRow">
+
+                        <LinearLayout style="@style/SettingRowLeft">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_auto_update_title"
+                                android:textColor="#FFFFFF"
+                                android:textSize="15sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_auto_update_subtitle"
+                                android:textColor="#77FFFFFF"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <android.widget.Switch
+                            android:id="@+id/sw_auto_update"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:clickable="false"
+                            android:focusable="false"
+                            android:thumbTint="@color/gold_rating"
+                            android:trackTint="#55FFB800" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:layout_marginBottom="6dp"
+                    android:paddingHorizontal="24dp"
+                    android:text="⚖  INFORMACIÓN LEGAL"
+                    android:textColor="@color/gold_rating"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <!-- Secciones legales: se llenan desde SettingsActivity (LegalInfo) -->
+                <LinearLayout
+                    android:id="@+id/ll_about_legal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="20dp" />
+            </LinearLayout>
+        </ScrollView>
+
+    </FrameLayout>
+
+</LinearLayout>

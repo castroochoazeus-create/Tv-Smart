@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Template colors for backward compatibility -->
+    <color name="background_gradient_start">#000000</color>
+    <color name="background_gradient_end">#DDDDDD</color>
+    <color name="fastlane_background">#0096a6</color>
+    <color name="search_opaque">#ffaa3f</color>
+    <color name="selected_background">#ffaa3f</color>
+    <color name="default_background">#3d3d3d</color>
+
+    <!-- IPTV Theme Colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="bg_main">#0A0A0E</color>
+    <color name="bg_top_bar">#0A0A0E</color>
+    <color name="bg_card">#15161C</color>
+    <color name="bg_card_focused">#2A2C38</color>
+    <color name="accent_primary">#FFA800</color>
+    <color name="accent_blue">#2979FF</color>
+    <color name="text_primary">#FFFFFFFF</color>
+    <color name="text_secondary">#B0B3C0</color>
+    <color name="text_dim">#666978</color>
+    <color name="badge_granja">#8E24AA</color>
+    <color name="badge_ecdf">#D32F2F</color>
+    <color name="badge_nba">#0288D1</color>
+    <color name="badge_a3s">#455A64</color>
+    <color name="badge_caracol">#1565C0</color>
+    <color name="gold_rating">#FFB800</color>
+</resources>
