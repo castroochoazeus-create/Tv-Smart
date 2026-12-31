@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLivePanelTitle: TextView
     private var livePanelAdapter: ChannelAdapter? = null
     private var isLiveChannelPanelOpen = false
+    private var pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
     private var livePanelTitle = "Televisión en Vivo"
     private lateinit var liveCategoriesPanel: View
     private lateinit var rvLivePanelCategories: RecyclerView
@@ -422,22 +423,116 @@ class MainActivity : AppCompatActivity() {
     private fun focusLiveChannelPanelRow(channelId: String?) {
         val adapter = livePanelAdapter ?: return
         if (adapter.itemCount == 0) {
+            pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
             rvLivePanelChannels.requestFocus()
             return
         }
         val index = adapter.indexOf(channelId)
-        val target = if (index >= 0) index else 0
-        rvLivePanelChannels.scrollToPosition(target)
-        // Usar postOnAnimation y pequeño delay para asegurar layout completo
+        focusLiveChannelPanelIndex(if (index >= 0) index else 0)
+    }
+
+    private fun focusLiveChannelPanelIndex(target: Int) {
+        val adapter = livePanelAdapter ?: return
+        if (adapter.itemCount == 0) {
+            pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
+            rvLivePanelChannels.requestFocus()
+            return
+        }
+        val safeTarget = target.coerceIn(0, adapter.itemCount - 1)
+        adapter.getItem(safeTarget)?.let { lastFocusedLiveChannelId = it.id }
+        val holder = rvLivePanelChannels.findViewHolderForAdapterPosition(safeTarget)
+        if (holder != null) {
+            pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
+            holder.itemView.requestFocus()
+            return
+        }
+        pendingLivePanelFocusPosition = safeTarget
+        rvLivePanelChannels.scrollToPosition(safeTarget)
+        if (rvLivePanelChannels.findFocus() == null) {
+            rvLivePanelChannels.requestFocus()
+        }
         rvLivePanelChannels.postOnAnimationDelayed({
-            if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return@postOnAnimationDelayed
-            val holder = rvLivePanelChannels.findViewHolderForAdapterPosition(target)
-            if (holder != null) holder.itemView.requestFocus() else rvLivePanelChannels.requestFocus()
+            if (pendingLivePanelFocusPosition == safeTarget) applyPendingLivePanelFocus()
         }, 50L)
+    }
+
+    private fun applyPendingLivePanelFocus() {
+        val target = pendingLivePanelFocusPosition
+        if (target == RecyclerView.NO_POSITION) return
+        if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return
+        val holder = rvLivePanelChannels.findViewHolderForAdapterPosition(target)
+        if (holder != null) {
+            pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
+            holder.itemView.requestFocus()
+        } else if (rvLivePanelChannels.findFocus() == null) {
+            rvLivePanelChannels.requestFocus()
+        }
+    }
+
+    private fun ensureLiveChannelPanelFocus() {
+        if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return
+        if (pendingLivePanelFocusPosition != RecyclerView.NO_POSITION) return
+        val focus = rvLivePanelChannels.findFocus()
+        if (focus != null && focus !== rvLivePanelChannels) return
+        val adapter = livePanelAdapter ?: return
+        if (adapter.itemCount == 0) {
+            rvLivePanelChannels.requestFocus()
+            return
+        }
+        val index = adapter.indexOf(lastFocusedLiveChannelId ?: currentChannel?.id)
+        focusLiveChannelPanelIndex(if (index >= 0) index else 0)
+    }
+
+    private fun currentLivePanelFocusedPosition(): Int {
+        val focus = rvLivePanelChannels.findFocus() ?: return RecyclerView.NO_POSITION
+        if (focus === rvLivePanelChannels) return RecyclerView.NO_POSITION
+        var view: View? = focus
+        while (view != null && view.parent !== rvLivePanelChannels) {
+            view = view.parent as? View
+        }
+        val child = view ?: return RecyclerView.NO_POSITION
+        return rvLivePanelChannels.getChildAdapterPosition(child)
+    }
+
+    private fun moveLiveChannelPanelFocus(delta: Int) {
+        val adapter = livePanelAdapter ?: return
+        if (adapter.itemCount == 0) {
+            rvLivePanelChannels.requestFocus()
+            return
+        }
+        val focused = currentLivePanelFocusedPosition()
+        val base = when {
+            pendingLivePanelFocusPosition != RecyclerView.NO_POSITION -> pendingLivePanelFocusPosition
+            focused != RecyclerView.NO_POSITION -> focused
+            else -> {
+                val index = adapter.indexOf(lastFocusedLiveChannelId ?: currentChannel?.id)
+                if (index >= 0) index else 0
+            }
+        }
+        val target = (base + delta).coerceIn(0, adapter.itemCount - 1)
+        if (target == base && (focused == base || pendingLivePanelFocusPosition == base)) return
+        focusLiveChannelPanelIndex(target)
+    }
+
+    private fun activateLiveChannelPanelFocus() {
+        val adapter = livePanelAdapter ?: return
+        val focused = currentLivePanelFocusedPosition()
+        val pos = when {
+            focused != RecyclerView.NO_POSITION -> focused
+            pendingLivePanelFocusPosition != RecyclerView.NO_POSITION -> pendingLivePanelFocusPosition
+            else -> adapter.indexOf(lastFocusedLiveChannelId ?: currentChannel?.id)
+        }
+        val channel = adapter.getItem(if (pos >= 0) pos else 0) ?: return
+        if (channel.id != currentChannel?.id) {
+            playbackQueue = playbackQueue.ifEmpty { liveChannels }
+            playChannel(channel)
+        }
+        hideLiveChannelPanel()
     }
 
     private fun hideLiveChannelPanel(restoreFocus: Boolean = true) {
         osdHandler.removeCallbacks(liveChannelPanelHideRunnable)
+        pendingLivePanelFocusPosition = RecyclerView.NO_POSITION
         if (isLiveCategoryPanelOpen) {
             isLiveCategoryPanelOpen = false
             liveCategoriesPanel.visibility = View.GONE
@@ -609,10 +704,7 @@ class MainActivity : AppCompatActivity() {
         if (osdRoot.visibility == View.VISIBLE) scheduleOsdHide()
         // Si el panel de canales está abierto, mover el foco al nuevo canal
         if (isLiveChannelPanelOpen) {
-            // Usar postOnAnimation para asegurar que el RecyclerView se haya actualizado
-            rvLivePanelChannels.postOnAnimation {
-                focusLiveChannelPanelRow(next.id)
-            }
+            focusLiveChannelPanelRow(next.id)
         }
     }
 
@@ -1221,6 +1313,19 @@ class MainActivity : AppCompatActivity() {
         rvLivePanelChannels.adapter = livePanelAdapter
         rvLivePanelChannels.setHasFixedSize(true)
         rvLivePanelChannels.itemAnimator = null
+        rvLivePanelChannels.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (isLiveChannelPanelOpen && !isLiveCategoryPanelOpen) {
+                applyPendingLivePanelFocus()
+            }
+        }
+        rvLivePanelChannels.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState != RecyclerView.SCROLL_STATE_IDLE) return
+                if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return
+                applyPendingLivePanelFocus()
+                ensureLiveChannelPanelFocus()
+            }
+        })
     }
 
     private fun setupLiveCategoryPanel() {
@@ -2101,7 +2206,18 @@ class MainActivity : AppCompatActivity() {
             }
             if (panelOpen) {
                 when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> { moveLiveChannelPanelFocus(-1); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { moveLiveChannelPanelFocus(1); return true }
                     KeyEvent.KEYCODE_DPAD_LEFT -> { showLiveCategoryPanel(); return true }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        val focus = rvLivePanelChannels.findFocus()
+                        if (focus != null && focus !== rvLivePanelChannels) {
+                            return super.dispatchKeyEvent(event)
+                        }
+                        activateLiveChannelPanelFocus()
+                        return true
+                    }
                     KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO,
                     KeyEvent.KEYCODE_GUIDE -> return true
                     else -> return super.dispatchKeyEvent(event)

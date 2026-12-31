@@ -34,6 +34,7 @@ class ChannelAdapter(
 
     fun updateSelectedChannel(channelId: String) {
         val oldId = selectedChannelId
+        if (oldId == channelId) return
         selectedChannelId = channelId
         val oldPos = channels.indexOfFirst { it.id == oldId }
         val newPos = channels.indexOfFirst { it.id == channelId }
