@@ -872,20 +872,18 @@ class PlaybackActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         saveProgress()
-        exoPlayer?.release()
-        exoPlayer = null
-        recovery?.release()
-        recovery = null
-
-        super.onDestroy()
         progressSaveJob?.cancel()
         uiHandler.removeCallbacksAndMessages(null)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        // Liberar en orden correcto: primero recovery (quita listeners), luego player
         recovery?.release()
         recovery = null
         playerView?.player = null
         exoPlayer?.release()
         exoPlayer = null
+
+        super.onDestroy()
     }
 
     companion object {

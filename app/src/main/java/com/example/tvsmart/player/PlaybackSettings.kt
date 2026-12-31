@@ -18,9 +18,9 @@ object PlaybackSettings {
     private const val KEY_SUB_LANG = "sub_lang"
     private const val KEY_TIMEOUT = "network_timeout_index"
 
-    val BUFFER_LABELS = arrayOf("Bajo (15s) · equipos con poca memoria", "Normal (30s)", "Alto (60s) · conexiones inestables")
-    val BUFFER_SHORT = arrayOf("15s", "30s", "60s")
-    private val BUFFER_MS = intArrayOf(15_000, 30_000, 60_000)
+    val BUFFER_LABELS = arrayOf("Bajo (15s) · equipos con poca memoria", "Normal (30s)", "Alto (60s) · conexiones inestables", "Máximo (90s) · redes muy inestables")
+    val BUFFER_SHORT = arrayOf("15s", "30s", "60s", "90s")
+    private val BUFFER_MS = intArrayOf(15_000, 30_000, 60_000, 90_000)
 
     val QUALITY_LABELS = arrayOf("Auto (Máxima HD / H.265)", "1080p (Full HD)", "720p (HD)", "480p (SD)")
     val QUALITY_SHORT = arrayOf("Auto HD", "1080p", "720p", "480p")

@@ -219,53 +219,13 @@ class SettingsActivity : AppCompatActivity() {
         tvUpdateStatus = findViewById(R.id.tv_update_status)
         swAutoUpdate = findViewById(R.id.sw_auto_update)
 
-        findViewById<TextView>(R.id.tv_about_engine)?.text = buildAboutText()
         findViewById<TextView>(R.id.tv_about_version)?.text = "Versión ${appVersion()} • Edición Android TV\nDesarrollado por Wilson C."
-        buildLegalSections()
     }
 
     private fun appVersion(): String = try {
         packageManager.getPackageInfo(packageName, 0).versionName ?: "—"
     } catch (_: Exception) {
         "—"
-    }
-
-    /**
-     * Información legal en "Acerca de". Cada sección es enfocable para que el control remoto
-     * pueda recorrerla con ▲▼ y el panel se desplace.
-     */
-    private fun buildLegalSections() {
-        val container = findViewById<LinearLayout>(R.id.ll_about_legal) ?: return
-        container.removeAllViews()
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
-        com.example.tvsmart.util.LegalInfo.sections().forEach { section ->
-            val block = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundResource(R.drawable.bg_channel_item_selector)
-                isFocusable = true
-                isClickable = true
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(4), 0, dp(4)) }
-            }
-            block.addView(TextView(this).apply {
-                text = section.title
-                setTextColor(Color.WHITE)
-                textSize = 13f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            block.addView(TextView(this).apply {
-                text = section.body
-                setTextColor(0xB3FFFFFF.toInt())
-                textSize = 12f
-                setLineSpacing(dp(3).toFloat(), 1f)
-                setPadding(0, dp(4), 0, 0)
-            })
-            container.addView(block)
-        }
     }
 
     private fun setupNavListeners() {

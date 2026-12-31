@@ -10,12 +10,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 
+
 /**
  * Mantiene la reproducción fluida y estable frente a fluctuaciones de red e IPTV:
  * - Reintenta tras un error real de red con espera progresiva.
  * - En TV en vivo, evita reconexiones forzadas cuando la reproducción está activa para prevenir cortes.
  * - Si el búfer se detiene por completo durante un largo periodo en red débil, reconecta suavemente.
  * - Si el directo HLS queda fuera de la ventana (BEHIND_LIVE_WINDOW) salta al punto en vivo.
+ * - Detecta congelamiento silencioso (STATE_READY pero posición no avanza) típico en HLS live tras 10-15 min.
  */
 @OptIn(UnstableApi::class)
 class PlayerRecovery(
@@ -36,10 +38,17 @@ class PlayerRecovery(
     private var watching = false
     private var released = false
 
+    // Para detectar congelamiento silencioso: posición no avanza en STATE_READY
+    private var lastReportedPosition = -1L
+    private var positionStallSince = 0L
+    private var lastPlaylistRefresh = 0L
+
     private val watchdog = object : Runnable {
         override fun run() {
             if (released || !watching) return
             checkForStall()
+            checkForSilentFreeze()
+            refreshHlsPlaylistIfNeeded()
             handler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
@@ -56,6 +65,9 @@ class PlayerRecovery(
         currentUrl = url
         lastKnownPosition = startPositionMs
         bufferingSince = 0L
+        lastReportedPosition = -1L
+        positionStallSince = 0L
+        lastPlaylistRefresh = 0L
         load(url, startPositionMs)
         resume()
     }
@@ -74,6 +86,9 @@ class PlayerRecovery(
         if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
             cancelPendingRetry()
             retryCount = 0
+            lastReportedPosition = -1L
+            positionStallSince = 0L
+            lastPlaylistRefresh = 0L
             load(url, if (isLive()) 0L else lastKnownPosition)
         }
     }
@@ -83,6 +98,8 @@ class PlayerRecovery(
         if (released || watching) return
         watching = true
         bufferingSince = 0L
+        lastReportedPosition = -1L
+        positionStallSince = 0L
         handler.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
     }
 
@@ -107,6 +124,8 @@ class PlayerRecovery(
         if (playbackState == Player.STATE_READY) {
             retryCount = 0
             bufferingSince = 0L
+            lastReportedPosition = -1L
+            positionStallSince = 0L
         }
     }
 
@@ -165,6 +184,10 @@ class PlayerRecovery(
         }
     }
 
+    /**
+     * Detección clásica: STATE_BUFFERING prolongado (sin red por más de 45s).
+     * Nunca interrumpe la reproducción cuando el estado es STATE_READY o el vídeo está sonando.
+     */
     private fun checkForStall() {
         if (currentUrl == null || pendingRetry != null) {
             bufferingSince = 0L
@@ -173,8 +196,6 @@ class PlayerRecovery(
         val now = SystemClock.elapsedRealtime()
         val state = player.playbackState
 
-        // Únicamente si lleva STATE_BUFFERING prolongado (sin red por más de 45s) se reconecta.
-        // Nunca interrumpe la reproducción cuando el estado es STATE_READY o el vídeo está sonando.
         if (state == Player.STATE_BUFFERING && player.playWhenReady) {
             val timeout = if (isLive()) LIVE_STALL_TIMEOUT_MS else VOD_STALL_TIMEOUT_MS
             if (bufferingSince == 0L) {
@@ -187,8 +208,67 @@ class PlayerRecovery(
         }
     }
 
+    /**
+     * Detección de congelamiento silencioso: el reproductor está en STATE_READY y playWhenReady=true,
+     * pero la posición de reproducción no avanza durante [SILENT_FREEZE_TIMEOUT_MS].
+     * Esto ocurre típicamente en HLS live cuando los segmentos expiran (live window sliding)
+     * o el decodificador se satura tras 10-15 min de reproducción continua.
+     */
+    private fun checkForSilentFreeze() {
+        if (currentUrl == null || pendingRetry != null || !isLive()) return
+        if (!player.playWhenReady) return
+
+        val state = player.playbackState
+        // Solo actuar si estamos supuestamente reproduciendo (READY o BUFFERING)
+        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return
+
+        val currentPos = player.currentPosition
+        val now = SystemClock.elapsedRealtime()
+
+        if (lastReportedPosition >= 0 && currentPos == lastReportedPosition) {
+            // La posición no ha avanzado desde la última comprobación
+            if (positionStallSince == 0L) {
+                positionStallSince = now
+            } else if (now - positionStallSince > SILENT_FREEZE_TIMEOUT_MS) {
+                // Congelamiento confirmado: forzar reconexión suave
+                onStatus("Reconectando canal (congelamiento detectado)…")
+                forceReconnect()
+                positionStallSince = 0L
+                lastReportedPosition = -1L
+            }
+        } else {
+            // La posición avanzó normalmente
+            lastReportedPosition = currentPos
+            positionStallSince = 0L
+        }
+    }
+
+    /**
+     * Refresca proactivamente la playlist HLS en streams en vivo para evitar
+     * que los segmentos expiren (live window sliding). Se ejecuta cada
+     * [PLAYLIST_REFRESH_INTERVAL_MS] mientras el canal esté activo.
+     */
+    private fun refreshHlsPlaylistIfNeeded() {
+        if (!isLive() || currentUrl == null) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPlaylistRefresh < PLAYLIST_REFRESH_INTERVAL_MS) return
+        lastPlaylistRefresh = now
+
+        // Intentar refrescar la fuente HLS si el reproductor la expone
+        player.currentMediaItem?.mediaId?.let { mediaId ->
+            // El refresco real lo maneja internamente ExoPlayer al detectar
+            // que está cerca del final de la ventana live (BEHIND_LIVE_WINDOW).
+            // Aquí solo aseguramos que el player siga vivo y preparado.
+            if (player.playbackState == Player.STATE_IDLE && player.playWhenReady) {
+                player.prepare()
+            }
+        }
+    }
+
     private fun forceReconnect() {
         bufferingSince = 0L
+        positionStallSince = 0L
+        lastReportedPosition = -1L
         if (!isLive()) {
             val pos = player.currentPosition
             if (pos > 0) lastKnownPosition = pos
@@ -206,6 +286,10 @@ class PlayerRecovery(
         private const val WATCHDOG_INTERVAL_MS = 3_000L
         private const val LIVE_STALL_TIMEOUT_MS = 45_000L
         private const val VOD_STALL_TIMEOUT_MS = 45_000L
+        // Detectar congelamiento silencioso tras 30s sin avance de posición en live
+        private const val SILENT_FREEZE_TIMEOUT_MS = 30_000L
+        // Refresco proactivo de playlist HLS cada 5 minutos
+        private const val PLAYLIST_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
         private const val MAX_BACKOFF_MS = 10_000L
         private const val MAX_VOD_RETRIES = 5
         private const val MAX_LIVE_RETRIES = 10

@@ -68,12 +68,13 @@ object PlayerFactory {
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory, extractors)
 
         val userBuffer = PlaybackSettings.bufferMs(appContext)
-        val minBuffer = if (isLive) 10_000 else maxOf(userBuffer, 10_000)
-        val maxBuffer = if (isLive) 40_000 else maxOf(userBuffer * 2, 50_000)
-        val playbackBuffer = 1_500
-        val rebufferBuffer = if (isLive) 3_500 else 2_500
+        val minBuffer = if (isLive) 15_000 else maxOf(userBuffer, 15_000)
+        val maxBuffer = if (isLive) 60_000 else maxOf(userBuffer * 2, 60_000)
+        val playbackBuffer = 3_000
+        val rebufferBuffer = if (isLive) 5_000 else 5_000
 
         // Configuración de búfer calibrada para fluidez continua sin micro-cortes repetitivos
+        // Live: buffer mayor para absorber variaciones de red y segmentos HLS lentos
         val loadControl = DefaultLoadControl.Builder()
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(if (isLive) 0 else 30_000, false)
@@ -83,6 +84,9 @@ object PlayerFactory {
                 playbackBuffer,
                 rebufferBuffer
             )
+            // Para live, permitir que el buffer se llene más agresivamente al inicio
+            .setTargetBufferBytes(-1)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         val codecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->

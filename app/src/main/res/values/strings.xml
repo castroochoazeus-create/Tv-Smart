@@ -54,11 +54,11 @@
     <string name="dismiss_error">Dismiss</string>
 
     <!-- GitHub Updates -->
-    <string name="settings_updates_title">Actualizaciones desde GitHub</string>
-    <string name="settings_updates_subtitle">Buscar nuevas versiones publicadas en GitHub Releases</string>
+    <string name="settings_updates_title">Actualizaciones</string>
+    <string name="settings_updates_subtitle">Buscar nuevas versiones disponibles</string>
     <string name="settings_updates_action">Comprobar</string>
     <string name="settings_auto_update_title">Comprobar al Iniciar</string>
-    <string name="settings_auto_update_subtitle">Avisar automáticamente si existe una nueva versión en GitHub</string>
+    <string name="settings_auto_update_subtitle">Avisar automáticamente si existe una nueva versión</string>
     <string name="settings_prefer_hevc_title">Priorizar Códec H.265 (HEVC)</string>
     <string name="settings_prefer_hevc_subtitle">Mayor calidad HD/4K con menor consumo de datos cuando el dispositivo lo soporta</string>
 </resources>
