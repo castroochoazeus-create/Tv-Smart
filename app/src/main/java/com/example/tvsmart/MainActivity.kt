@@ -1721,7 +1721,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------------------------
 
     private fun checkInitialXtreamSession() {
-        lastActiveScopeId = XtreamManager.getContentScopeId(this)
+        lastActiveScopeId = XtreamManager.getActiveConnectionKey(this)
         val savedCreds = XtreamManager.getSavedCredentials(this)
         if (savedCreds != null) {
             loadXtreamChannels(savedCreds)
@@ -1899,7 +1899,7 @@ class MainActivity : AppCompatActivity() {
      * logging out in Settings), reload its independent channel list.
      */
     private fun reloadIfActiveServerChanged(): Boolean {
-        val currentScope = XtreamManager.getContentScopeId(this)
+        val currentScope = XtreamManager.getActiveConnectionKey(this)
         if (currentScope == lastActiveScopeId) return false
         onActiveServerChanged()
         return true

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.example.tvsmart.xtream.XtreamManager
+import com.example.tvsmart.xtream.model.XtreamServerProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.ConnectException
@@ -185,16 +186,20 @@ object NetworkDiagnostics {
 
     private val PUBLIC_DNS = listOf("8.8.8.8", "1.1.1.1")
 
-    /** Mide el tiempo de conexión al servidor activo (3 intentos, sin enviar credenciales). */
+    private fun connectionsSummary(profile: XtreamServerProfile?): String {
+        val active = profile?.activeConnections?.takeIf { it.isNotBlank() } ?: "No disponible"
+        val max = profile?.maxConnections?.takeIf { it.isNotBlank() } ?: "No disponible"
+        return "Conexiones activas: $active\nConexiones máximas de la cuenta: $max"
+    }
+
+    /** Mide el tiempo de conexión al servidor activo (3 intentos) y actualiza sus conexiones. */
     suspend fun measureServer(context: Context): String = withContext(Dispatchers.IO) {
         val profile = XtreamManager.getActiveServer(context)
         val server = profile?.serverUrl
-            ?: return@withContext "Servidor: no hay una sesión activa.\nConexiones máximas de la cuenta: —"
-        val maxConnections = profile.maxConnections?.takeIf { it.isNotBlank() } ?: "No disponible"
-        val maxConnectionsLine = "Conexiones máximas de la cuenta: $maxConnections"
+            ?: return@withContext "Servidor: no hay una sesión activa.\n${connectionsSummary(null)}"
         try {
             val uri = URI(server)
-            val host = uri.host ?: return@withContext "Servidor: URL inválida.\n$maxConnectionsLine"
+            val host = uri.host ?: return@withContext "Servidor: URL inválida.\n${connectionsSummary(profile)}"
             val port = if (uri.port > 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
             val times = mutableListOf<Long>()
             repeat(3) {
@@ -209,9 +214,14 @@ object NetworkDiagnostics {
                 avg < 500 -> "Regular"
                 else -> "Lenta (puede haber cortes)"
             }
-            "Servidor: $host:$port\nRespuesta: $avg ms · $quality\n$maxConnectionsLine"
+            val refreshed = try {
+                XtreamManager.refreshActiveServerInfo(context)
+            } catch (_: Throwable) {
+                null
+            } ?: profile
+            "Servidor: $host:$port\nRespuesta: $avg ms · $quality\n${connectionsSummary(refreshed)}"
         } catch (e: Exception) {
-            "Servidor: no responde (${e.javaClass.simpleName}). Revisa la URL o tu conexión.\n$maxConnectionsLine"
+            "Servidor: no responde (${e.javaClass.simpleName}). Revisa la URL o tu conexión.\n${connectionsSummary(profile)}"
         }
     }
 }

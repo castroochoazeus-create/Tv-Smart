@@ -29,9 +29,11 @@ import com.example.tvsmart.util.NotificationCenter
 import com.example.tvsmart.util.ThemeManager
 import com.example.tvsmart.util.UserAgentManager
 import com.example.tvsmart.xtream.XtreamManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Panel de Ajustes Avanzados. Todas las filas son navegables con el control remoto y cada
@@ -76,6 +78,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private var statsFavoritesJob: Job? = null
     private var statsHistoryJob: Job? = null
+    private var accountRefreshJob: Job? = null
 
     // Playback views
     private lateinit var swAutoplay: Switch
@@ -136,6 +139,7 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         loadProfileData()
+        refreshAccountInfo()
         observeStats()
         refreshNetworkInfo()
         loadUpdateSettings()
@@ -145,7 +149,18 @@ class SettingsActivity : AppCompatActivity() {
         super.onDestroy()
         statsFavoritesJob?.cancel()
         statsHistoryJob?.cancel()
+        accountRefreshJob?.cancel()
         updateCheckJob?.cancel()
+    }
+
+    private fun refreshAccountInfo() {
+        accountRefreshJob?.cancel()
+        accountRefreshJob = lifecycleScope.launch {
+            val refreshed = withContext(Dispatchers.IO) {
+                try { XtreamManager.refreshActiveServerInfo(this@SettingsActivity) } catch (_: Throwable) { null }
+            }
+            if (refreshed != null) loadProfileData()
+        }
     }
 
     private fun bindNavViews() {
@@ -535,6 +550,7 @@ class SettingsActivity : AppCompatActivity() {
             "Estado" to (account["status"] ?: "—"),
             "Vencimiento" to (account["exp_date"] ?: "—"),
             days?.let { "Días restantes" to if (it < 0) "Vencida" else it.toString() },
+            "Conexiones activas" to (account["active_connections"] ?: "—"),
             "Conexiones máximas" to (account["max_connections"] ?: "—"),
             "Servidores guardados" to serverCount,
             "User-Agent" to UserAgentManager.getUserAgent(this)
@@ -570,8 +586,11 @@ class SettingsActivity : AppCompatActivity() {
         tvSpeedValue.text = "Midiendo…"
         lifecycleScope.launch {
             val result = NetworkDiagnostics.measureServer(this@SettingsActivity)
-            tvSpeedValue.text = result.lines().lastOrNull()?.substringAfter("Respuesta: ", "Listo") ?: "Listo"
+            tvSpeedValue.text = result.lines()
+                .firstOrNull { it.startsWith("Respuesta:") }
+                ?.substringAfter("Respuesta: ", "Listo") ?: "Listo"
             tvNetworkInfo.text = NetworkDiagnostics.describe(this@SettingsActivity) + "\n\n" + result
+            loadProfileData()
         }
     }
 

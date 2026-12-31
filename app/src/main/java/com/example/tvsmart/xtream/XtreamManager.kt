@@ -45,6 +45,7 @@ object XtreamManager {
     private const val KEY_EXP_DATE = "xtream_exp_date"
     private const val KEY_STATUS = "xtream_status"
     private const val KEY_MAX_CONNECTIONS = "xtream_max_connections"
+    private const val KEY_ACTIVE_CONNECTIONS = "xtream_active_connections"
 
     // Multi-server storage
     private const val KEY_SERVERS_JSON = "xtream_servers_json"
@@ -174,7 +175,8 @@ object XtreamManager {
             password = pass,
             expDate = prefs.getString(KEY_EXP_DATE, null),
             status = prefs.getString(KEY_STATUS, null),
-            maxConnections = prefs.getString(KEY_MAX_CONNECTIONS, null)
+            maxConnections = prefs.getString(KEY_MAX_CONNECTIONS, null),
+            activeConnections = prefs.getString(KEY_ACTIVE_CONNECTIONS, null)
         )
         persistServers(prefs, listOf(legacy), legacy.id)
         return listOf(legacy)
@@ -202,6 +204,12 @@ object XtreamManager {
     /** Favorites/history scope for the currently active server. */
     fun getContentScopeId(context: Context): String =
         getActiveServerId(context) ?: DEMO_SCOPE_ID
+
+    /** Identifica la conexión activa; cambia si se editan servidor, usuario o contraseña. */
+    fun getActiveConnectionKey(context: Context): String {
+        val profile = getActiveServer(context) ?: return DEMO_SCOPE_ID
+        return "${profile.id}|${profile.serverUrl}|${profile.username}|${profile.password}"
+    }
 
     fun getActiveServer(context: Context): XtreamServerProfile? {
         val prefs = prefs(context)
@@ -259,7 +267,8 @@ object XtreamManager {
             password = credentials.password,
             expDate = auth?.userInfo?.expDate?.toString(),
             status = auth?.userInfo?.status?.toString(),
-            maxConnections = auth?.userInfo?.maxConnections?.toString()
+            maxConnections = auth?.userInfo?.maxConnections?.toString(),
+            activeConnections = auth?.userInfo?.activeCons?.toString()
         )
 
         if (existingIndex >= 0) {
@@ -274,6 +283,64 @@ object XtreamManager {
         activeCredentials = credentials.copy(serverUrl = cleanUrl)
         activeApi = getApi(cleanUrl)
         return profile
+    }
+
+    /** Edita los datos de un servidor guardado conservando su id, favoritos e historial. */
+    fun updateServer(
+        context: Context,
+        serverId: String,
+        credentials: XtreamCredentials,
+        auth: XtreamAuthResponse?
+    ): XtreamServerProfile {
+        val prefs = prefs(context)
+        val servers = getServers(context).toMutableList()
+        val index = servers.indexOfFirst { it.id == serverId }
+        if (index < 0) return saveCredentials(context, credentials, auth)
+
+        val cleanUrl = credentials.cleanServerUrl
+        val wasActive = getActiveServerId(context) == serverId
+        val updated = servers[index].copy(
+            serverUrl = cleanUrl,
+            username = credentials.username,
+            password = credentials.password,
+            expDate = auth?.userInfo?.expDate?.toString(),
+            status = auth?.userInfo?.status?.toString(),
+            maxConnections = auth?.userInfo?.maxConnections?.toString(),
+            activeConnections = auth?.userInfo?.activeCons?.toString()
+        )
+        servers[index] = updated
+        persistServers(prefs, servers, prefs.getString(KEY_ACTIVE_SERVER_ID, null))
+        deleteChannelCacheFile(context, serverId)
+        if (wasActive) {
+            clearCatalogCache()
+            activeCredentials = credentials.copy(serverUrl = cleanUrl)
+            activeApi = getApi(cleanUrl)
+            updateUserAgent(com.example.tvsmart.util.UserAgentManager.getUserAgent(context))
+        }
+        return updated
+    }
+
+    /** Actualiza desde el servidor estado, vencimiento y conexiones de la cuenta activa. */
+    suspend fun refreshActiveServerInfo(context: Context): XtreamServerProfile? {
+        val activeId = getActiveServerId(context) ?: return null
+        val profile = getServers(context).firstOrNull { it.id == activeId } ?: return null
+        val creds = profile.toCredentials()
+        val auth = authenticate(creds.serverUrl, creds.username, creds.password).getOrNull() ?: return profile
+        val prefs = prefs(context)
+        val servers = getServers(context).toMutableList()
+        val index = servers.indexOfFirst { it.id == activeId }
+        if (index < 0) return profile
+        val current = servers[index]
+        val userInfo = auth.userInfo
+        val updated = current.copy(
+            expDate = userInfo?.expDate?.toString() ?: current.expDate,
+            status = userInfo?.status?.toString() ?: current.status,
+            maxConnections = userInfo?.maxConnections?.toString() ?: current.maxConnections,
+            activeConnections = userInfo?.activeCons?.toString() ?: current.activeConnections
+        )
+        servers[index] = updated
+        persistServers(prefs, servers, prefs.getString(KEY_ACTIVE_SERVER_ID, null))
+        return updated
     }
 
     /** Switches the active account and reloads the API client for it. */
@@ -434,6 +501,7 @@ object XtreamManager {
                 "exp_date" to null,
                 "status" to null,
                 "max_connections" to null,
+                "active_connections" to null,
                 "servers_count" to getServers(context).size.toString()
             )
         }
@@ -443,6 +511,7 @@ object XtreamManager {
             "exp_date" to formatExpirationDate(profile.expDate),
             "status" to profile.status,
             "max_connections" to profile.maxConnections,
+            "active_connections" to profile.activeConnections,
             "servers_count" to getServers(context).size.toString()
         )
     }

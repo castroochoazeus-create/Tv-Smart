@@ -52,6 +52,7 @@ import com.example.tvsmart.util.UserAgentManager
 import com.example.tvsmart.xtream.XtreamManager
 import com.example.tvsmart.xtream.model.XtreamCategory
 import com.example.tvsmart.xtream.model.XtreamCredentials
+import com.example.tvsmart.xtream.model.XtreamServerProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -568,7 +569,8 @@ object IptvDialogHelper {
         context: Context,
         onConnected: (XtreamCredentials) -> Unit,
         onDemo: () -> Unit = {},
-        prefillExisting: Boolean = true
+        prefillExisting: Boolean = true,
+        editServer: XtreamServerProfile? = null
     ) {
         val dialog = Dialog(context)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -588,13 +590,18 @@ object IptvDialogHelper {
         // El modo demo fue retirado: la app solo muestra el contenido del servidor.
         btnDemo.visibility = View.GONE
 
-        if (prefillExisting) {
-            val saved = XtreamManager.getSavedCredentials(context)
-            if (saved != null) {
-                etServerUrl.setText(saved.serverUrl)
-                etUsername.setText(saved.username)
-                etPassword.setText(saved.password)
-            }
+        val prefill = when {
+            editServer != null -> XtreamCredentials(editServer.serverUrl, editServer.username, editServer.password)
+            prefillExisting -> XtreamManager.getSavedCredentials(context)
+            else -> null
+        }
+        if (prefill != null) {
+            etServerUrl.setText(prefill.serverUrl)
+            etUsername.setText(prefill.username)
+            etPassword.setText(prefill.password)
+        }
+        if (editServer != null) {
+            btnConnect.text = "Guardar cambios"
         }
 
         var passwordVisible = false
@@ -643,7 +650,11 @@ object IptvDialogHelper {
 
                 result.onSuccess { auth ->
                     val creds = XtreamCredentials(cleanServer, user, pass)
-                    XtreamManager.saveCredentials(context, creds, auth)
+                    if (editServer != null) {
+                        XtreamManager.updateServer(context, editServer.id, creds, auth)
+                    } else {
+                        XtreamManager.saveCredentials(context, creds, auth)
+                    }
                     dialog.dismiss()
                     onConnected(creds)
                 }.onFailure { error ->
@@ -682,6 +693,7 @@ object IptvDialogHelper {
             servers.isEmpty() -> "No hay servidores guardados. Agrega tu primera cuenta Xtream Codes."
             activeId == null -> "Sesión cerrada. Selecciona un servidor para volver a conectarte."
             else -> "Servidores guardados: ${servers.size}. Selecciona uno para usarlo. " +
+                "«Editar» modifica sus datos sin borrar la cuenta. " +
                 "El botón «Salir» elimina la sesión y su contenido (favoritos e historial)."
         }
 
@@ -722,6 +734,31 @@ object IptvDialogHelper {
             }
             row.addView(selectBtn)
             if (isActive || firstSelectButton == null) firstSelectButton = selectBtn
+
+            val editBtn = Button(context).apply {
+                text = "Editar"
+                setTextColor(ContextCompat.getColor(context, R.color.white))
+                setBackgroundResource(R.drawable.bg_channel_item_selector)
+                textSize = 12f
+                isFocusable = true
+                isClickable = true
+                layoutParams = LinearLayout.LayoutParams(dpToPx(context, 78), buttonHeight)
+                    .apply { marginStart = dpToPx(context, 6) }
+                setOnClickListener {
+                    base.dialog.dismiss()
+                    showXtreamLogin(
+                        context = context,
+                        prefillExisting = false,
+                        editServer = profile,
+                        onConnected = {
+                            Toast.makeText(context, "Servidor actualizado", Toast.LENGTH_SHORT).show()
+                            onChanged()
+                            showServerManager(context, onChanged)
+                        }
+                    )
+                }
+            }
+            row.addView(editBtn)
 
             val logoutBtn = Button(context).apply {
                 text = "Salir"
@@ -791,6 +828,7 @@ object IptvDialogHelper {
                 "Servidor: $server\n" +
                 "Servidores guardados: ${account["servers_count"] ?: "1"}\n" +
                 "Estado: ${(account["status"] ?: "Activo").uppercase()}\n" +
+                "Conexiones activas: ${account["active_connections"] ?: "—"}\n" +
                 "Conexiones Máximas: ${account["max_connections"] ?: "1"}\n" +
                 "Vencimiento: ${account["exp_date"] ?: "Ilimitada"}"
             showDialog(
@@ -1471,17 +1509,24 @@ object IptvDialogHelper {
         base.icon.setImageResource(R.drawable.ic_account)
         base.title.text = "Configuración y Cuenta Smart IPTV"
 
+        fun accountMessage(info: Map<String, String?>): String {
+            val username = info["username"] ?: "No conectado"
+            val server = info["server"] ?: "—"
+            val status = info["status"] ?: "Inactivo"
+            val maxConn = info["max_connections"] ?: "1"
+            val activeConn = info["active_connections"] ?: "—"
+            val expDate = info["exp_date"] ?: "—"
+            val currentUa = UserAgentManager.getUserAgent(context)
+            val serverCount = info["servers_count"] ?: "0"
+            return "👤 Usuario: $username\n🌐 Servidor: $server\n🖥 Servidores guardados: $serverCount\n" +
+                "🟢 Estado: $status | 👥 Conexiones activas: $activeConn · Máximas: $maxConn\n" +
+                "⏳ Vencimiento: $expDate\n🤖 User-Agent: $currentUa"
+        }
+
         val account = XtreamManager.getAccountInfo(context)
-        val username = account["username"] ?: "No conectado"
-        val server = account["server"] ?: "—"
-        val status = account["status"] ?: "Inactivo"
-        val maxConn = account["max_connections"] ?: "1"
-        val expDate = account["exp_date"] ?: "—"
         val currentUa = UserAgentManager.getUserAgent(context)
         val serverCount = account["servers_count"] ?: "0"
-
-        base.message.text = "👤 Usuario: $username\n🌐 Servidor: $server\n🖥 Servidores guardados: $serverCount\n" +
-            "🟢 Estado: $status | 👥 Conexiones máximas: $maxConn\n⏳ Vencimiento: $expDate\n🤖 User-Agent: $currentUa"
+        base.message.text = accountMessage(account)
 
         base.container.removeAllViews()
         val btnServer = optionButton(context, "🖥 Gestionar Servidores ($serverCount)", heightDp = 44) {
@@ -1500,6 +1545,17 @@ object IptvDialogHelper {
 
         base.dialog.show()
         btnServer.requestFocus()
+
+        val refreshScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        base.dialog.setOnDismissListener { refreshScope.cancel() }
+        refreshScope.launch {
+            val refreshed = withContext(Dispatchers.IO) {
+                try { XtreamManager.refreshActiveServerInfo(context) } catch (_: Throwable) { null }
+            }
+            if (refreshed != null && base.dialog.isShowing) {
+                base.message.text = accountMessage(XtreamManager.getAccountInfo(context))
+            }
+        }
     }
 
     /** Abre Ajustes; con Modo Kids o control parental activos pide el PIN primero. */

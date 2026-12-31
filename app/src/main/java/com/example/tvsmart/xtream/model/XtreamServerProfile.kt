@@ -14,7 +14,8 @@ data class XtreamServerProfile(
     val password: String,
     val expDate: String? = null,
     val status: String? = null,
-    val maxConnections: String? = null
+    val maxConnections: String? = null,
+    val activeConnections: String? = null
 ) {
     fun toCredentials(): XtreamCredentials = XtreamCredentials(serverUrl, username, password)
 
