@@ -152,13 +152,19 @@ object GitHubUpdateManager {
                 apiClient.newCall(request).execute().use { response ->
                     prefs(context).edit { putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()) }
 
-                    when (response.code) {
-                        401, 403 -> {
-                            return@withContext UpdateCheckResult.Error(
-                                "Error de autenticación (HTTP ${response.code}). " +
-                                "Verifica que el GITHUB_TOKEN tenga ámbito 'repo' y sea válido para repositorios privados."
-                            )
+                    // Si 401/403 y teníamos token, reintentar SIN token (para repos públicos con token expirado)
+                    if (response.code in setOf(401, 403)) {
+                        val token = BuildConfig.GITHUB_TOKEN
+                        if (token.isNotBlank() && isValidGitHubToken(token)) {
+                            response.close()
+                            return@withContext retryWithoutAuth(url, context, force)
                         }
+                        return@withContext UpdateCheckResult.Error(
+                            "Error de autenticación (HTTP ${response.code}). " +
+                            "Verifica que el GITHUB_TOKEN tenga ámbito 'repo' y sea válido."
+                        )
+                    }
+                    when (response.code) {
                         404 -> {
                             val token = BuildConfig.GITHUB_TOKEN
                             val msg = if (token.isBlank()) {
@@ -194,6 +200,41 @@ object GitHubUpdateManager {
             }
         }
 
+    /** Reintenta la petición SIN autenticación (para repos públicos con token expirado/inválido). */
+    private suspend fun retryWithoutAuth(url: String, context: Context, force: Boolean): UpdateCheckResult = withContext(Dispatchers.IO) {
+        val noAuthRequest = Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
+            .build()
+        try {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .build()
+                .newCall(noAuthRequest).execute().use { response ->
+                    prefs(context).edit { putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()) }
+                    if (response.code == 404) {
+                        return@withContext UpdateCheckResult.Error("No se encontró un lanzamiento publicado en GitHub (${repositorySlug()}).")
+                    }
+                    if (!response.isSuccessful) {
+                        return@withContext UpdateCheckResult.Error("GitHub respondió con HTTP ${response.code} (reintento sin token).")
+                    }
+                    val body = response.body?.string().orEmpty()
+                    val parsed = parseReleaseJson(body, currentVersionName(context))
+                    if (!force && parsed is UpdateCheckResult.UpdateAvailable) {
+                        val skipped = getSkippedVersion(context)
+                        if (skipped != null && skipped == normalizeVersion(parsed.release.versionName)) {
+                            return@withContext UpdateCheckResult.UpToDate(parsed.currentVersion)
+                        }
+                    }
+                    parsed
+                }
+            } catch (e: Exception) {
+                UpdateCheckResult.Error("Reintento sin token fallido: ${e.message ?: "error desconocido"}. El token puede haber expirado.")
+            }
+        }
+
     suspend fun downloadApk(
         context: Context,
         release: ReleaseInfo,
@@ -216,7 +257,9 @@ object GitHubUpdateManager {
             downloadClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     val errorMsg = when (response.code) {
-                        401, 403 -> "Error de autenticación al descargar (HTTP ${response.code}). El token puede no tener acceso al asset del release privado."
+                        401, 403 -> "Error de autenticación al descargar (HTTP ${response.code}). " +
+                            "Si el repositorio es público, el token puede haber expirado. " +
+                            "Si es privado, verifica que el token tenga ámbito 'repo' y acceso al asset."
                         404 -> "Asset no encontrado (HTTP 404). El release puede no tener archivos .apk adjuntos."
                         else -> "Error al descargar APK (HTTP ${response.code})."
                     }
