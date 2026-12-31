@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 
 
+
 /**
  * Mantiene la reproducción fluida y estable frente a fluctuaciones de red e IPTV:
  * - Reintenta tras un error real de red con espera progresiva.
@@ -18,6 +19,8 @@ import androidx.media3.exoplayer.ExoPlayer
  * - Si el búfer se detiene por completo durante un largo periodo en red débil, reconecta suavemente.
  * - Si el directo HLS queda fuera de la ventana (BEHIND_LIVE_WINDOW) salta al punto en vivo.
  * - Detecta congelamiento silencioso (STATE_READY pero posición no avanza) típico en HLS live tras 10-15 min.
+ * - Detecta buffer vacío en READY (decoder starvation).
+ * - Fuerza recarga de playlist HLS cada 3 min para evitar expiración de segmentos.
  */
 @OptIn(UnstableApi::class)
 class PlayerRecovery(
@@ -42,12 +45,14 @@ class PlayerRecovery(
     private var lastReportedPosition = -1L
     private var positionStallSince = 0L
     private var lastPlaylistRefresh = 0L
+    private var lastBufferCheck = 0L
 
     private val watchdog = object : Runnable {
         override fun run() {
             if (released || !watching) return
             checkForStall()
             checkForSilentFreeze()
+            checkForEmptyBuffer()
             refreshHlsPlaylistIfNeeded()
             handler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
@@ -68,6 +73,7 @@ class PlayerRecovery(
         lastReportedPosition = -1L
         positionStallSince = 0L
         lastPlaylistRefresh = 0L
+        lastBufferCheck = 0L
         load(url, startPositionMs)
         resume()
     }
@@ -89,6 +95,7 @@ class PlayerRecovery(
             lastReportedPosition = -1L
             positionStallSince = 0L
             lastPlaylistRefresh = 0L
+            lastBufferCheck = 0L
             load(url, if (isLive()) 0L else lastKnownPosition)
         }
     }
@@ -100,6 +107,7 @@ class PlayerRecovery(
         bufferingSince = 0L
         lastReportedPosition = -1L
         positionStallSince = 0L
+        lastBufferCheck = 0L
         handler.postDelayed(watchdog, WATCHDOG_INTERVAL_MS)
     }
 
@@ -126,6 +134,7 @@ class PlayerRecovery(
             bufferingSince = 0L
             lastReportedPosition = -1L
             positionStallSince = 0L
+            lastBufferCheck = 0L
         }
     }
 
@@ -244,9 +253,36 @@ class PlayerRecovery(
     }
 
     /**
-     * Refresca proactivamente la playlist HLS en streams en vivo para evitar
-     * que los segmentos expiren (live window sliding). Se ejecuta cada
-     * [PLAYLIST_REFRESH_INTERVAL_MS] mientras el canal esté activo.
+     * Detección de buffer vacío (decoder starvation): STATE_READY pero bufferedPercentage == 0%
+     * durante [EMPTY_BUFFER_TIMEOUT_MS]. El decodificador no tiene datos para reproducir.
+     */
+    private fun checkForEmptyBuffer() {
+        if (currentUrl == null || pendingRetry != null || !isLive()) return
+        if (!player.playWhenReady) return
+
+        val state = player.playbackState
+        if (state != Player.STATE_READY) return
+
+        val now = SystemClock.elapsedRealtime()
+        val buffered = player.bufferedPercentage
+
+        if (buffered == 0) {
+            if (lastBufferCheck == 0L) {
+                lastBufferCheck = now
+            } else if (now - lastBufferCheck > EMPTY_BUFFER_TIMEOUT_MS) {
+                onStatus("Reconectando canal (buffer vacío)…")
+                forceReconnect()
+                lastBufferCheck = 0L
+            }
+        } else {
+            lastBufferCheck = 0L
+        }
+    }
+
+    /**
+     * Fuerza recarga de la playlist HLS cada [PLAYLIST_REFRESH_INTERVAL_MS]
+     * para evitar expiración de segmentos (live window sliding).
+     * Usa seekToDefaultPosition() que obliga a ExoPlayer a recargar el manifest.
      */
     private fun refreshHlsPlaylistIfNeeded() {
         if (!isLive() || currentUrl == null) return
@@ -254,13 +290,14 @@ class PlayerRecovery(
         if (now - lastPlaylistRefresh < PLAYLIST_REFRESH_INTERVAL_MS) return
         lastPlaylistRefresh = now
 
-        // Intentar refrescar la fuente HLS si el reproductor la expone
-        player.currentMediaItem?.mediaId?.let { mediaId ->
-            // El refresco real lo maneja internamente ExoPlayer al detectar
-            // que está cerca del final de la ventana live (BEHIND_LIVE_WINDOW).
-            // Aquí solo aseguramos que el player siga vivo y preparado.
-            if (player.playbackState == Player.STATE_IDLE && player.playWhenReady) {
-                player.prepare()
+        // Forzar recarga del manifest HLS buscando al punto en vivo
+        // Esto evita que los segmentos expiren sin que ExoPlayer lo detecte
+        if (player.playbackState == Player.STATE_READY && player.playWhenReady) {
+            try {
+                player.seekToDefaultPosition()
+            } catch (_: Throwable) {
+                // Si falla, forzar reconexión completa en la próxima iteración
+                lastPlaylistRefresh = 0L
             }
         }
     }
@@ -269,6 +306,7 @@ class PlayerRecovery(
         bufferingSince = 0L
         positionStallSince = 0L
         lastReportedPosition = -1L
+        lastBufferCheck = 0L
         if (!isLive()) {
             val pos = player.currentPosition
             if (pos > 0) lastKnownPosition = pos
@@ -286,10 +324,12 @@ class PlayerRecovery(
         private const val WATCHDOG_INTERVAL_MS = 3_000L
         private const val LIVE_STALL_TIMEOUT_MS = 45_000L
         private const val VOD_STALL_TIMEOUT_MS = 45_000L
-        // Detectar congelamiento silencioso tras 30s sin avance de posición en live
-        private const val SILENT_FREEZE_TIMEOUT_MS = 30_000L
-        // Refresco proactivo de playlist HLS cada 5 minutos
-        private const val PLAYLIST_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
+        // Detectar congelamiento silencioso tras 15s sin avance de posición en live (reducido de 30s)
+        private const val SILENT_FREEZE_TIMEOUT_MS = 15_000L
+        // Detectar buffer vacío tras 10s en READY sin datos
+        private const val EMPTY_BUFFER_TIMEOUT_MS = 10_000L
+        // Forzar recarga de playlist HLS cada 3 minutos (reducido de 5 min)
+        private const val PLAYLIST_REFRESH_INTERVAL_MS = 3 * 60 * 1000L
         private const val MAX_BACKOFF_MS = 10_000L
         private const val MAX_VOD_RETRIES = 5
         private const val MAX_LIVE_RETRIES = 10
