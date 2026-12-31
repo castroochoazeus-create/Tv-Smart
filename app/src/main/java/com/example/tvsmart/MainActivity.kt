@@ -101,6 +101,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pbEpgProgress: ProgressBar
     private lateinit var tvEpgNextTitle: TextView
 
+    // Notification badge
+    private lateinit var tvNotificationBadge: TextView
+
     // Fullscreen views
     private lateinit var fullscreenContainer: View
     private var playerCardNormalLayoutParams: ConstraintLayout.LayoutParams? = null
@@ -188,6 +191,7 @@ class MainActivity : AppCompatActivity() {
     private var epgJob: Job? = null
     private var loadJob: Job? = null
     private var updateCheckJob: Job? = null
+    private var isUpdateDialogShowing = false
     private var lastActiveScopeId: String? = null
     private var lastMenuSignature: String = ""
     private var exitConfirmed = false
@@ -306,6 +310,7 @@ class MainActivity : AppCompatActivity() {
         tvEpgTimeRange = findViewById(R.id.tv_epg_time_range)
         pbEpgProgress = findViewById(R.id.pb_epg_progress)
         tvEpgNextTitle = findViewById(R.id.tv_epg_next_title)
+        tvNotificationBadge = findViewById(R.id.tv_notification_badge)
 
         fullscreenContainer = findViewById(R.id.fullscreen_container)
 
@@ -685,7 +690,7 @@ class MainActivity : AppCompatActivity() {
             IptvDialogHelper.showSettingsDialog(this) { onActiveServerChanged() }
         }
 
-        findViewById<View>(R.id.btn_notifications).setOnClickListener {
+        findViewById<View>(R.id.btn_notifications_container).setOnClickListener {
             IptvDialogHelper.showNotifications(this) { media ->
                 startActivity(DetailsActivity.createIntent(this, media))
             }
@@ -1622,18 +1627,89 @@ class MainActivity : AppCompatActivity() {
         updateCheckJob?.cancel()
         updateCheckJob = lifecycleScope.launch {
             val result = GitHubUpdateManager.checkForUpdates(this@MainActivity, force = false)
-            if (result is GitHubUpdateManager.UpdateCheckResult.UpdateAvailable &&
-                !isFinishing && !isDestroyed && !isFullscreen &&
-                lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-            ) {
-                IptvDialogHelper.showAppUpdateDialog(
-                    this@MainActivity,
-                    result.currentVersion,
-                    result.release,
-                    allowSkip = true
+            handleUpdateResult(result)
+        }
+    }
+
+    /** Maneja el resultado de la verificación de actualizaciones: guarda en NotificationCenter, muestra badge y diálogo. */
+    private fun handleUpdateResult(result: GitHubUpdateManager.UpdateCheckResult) {
+        when (result) {
+            is GitHubUpdateManager.UpdateCheckResult.UpdateAvailable -> {
+                val release = result.release
+                // Guardar info de actualización para badge y diálogo persistente
+                NotificationCenter.setUpdateAvailable(
+                    this,
+                    versionName = release.versionName,
+                    notes = release.notes,
+                    apkUrl = release.apkUrl,
+                    apkName = release.apkName,
+                    apkSizeBytes = release.apkSizeBytes
                 )
+                // Mostrar badge en el icono de notificaciones
+                updateNotificationBadge(true)
+                // Mostrar diálogo flotante si la app está en primer plano
+                if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                    showUpdateAvailableDialog(release)
+                }
+            }
+            is GitHubUpdateManager.UpdateCheckResult.UpToDate -> {
+                // Si estaba en fecha, limpiar cualquier notificación previa
+                NotificationCenter.clearUpdateAvailable(this)
+                updateNotificationBadge(false)
+            }
+            else -> {
+                // Error o no configurado - solo actualizar badge si hay uno guardado
+                updateNotificationBadge(NotificationCenter.isUpdateAvailable(this))
             }
         }
+    }
+
+    /** Actualiza la visibilidad del badge en el icono de notificaciones. */
+    private fun updateNotificationBadge(show: Boolean) {
+        if (::tvNotificationBadge.isInitialized) {
+            tvNotificationBadge.visibility = if (show) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Muestra un diálogo flotante no intrusivo cuando hay actualización disponible. */
+    private fun showUpdateAvailableDialog(release: GitHubUpdateManager.ReleaseInfo) {
+        // Evitar mostrar múltiples diálogos
+        if (isUpdateDialogShowing) return
+        isUpdateDialogShowing = true
+
+        val apkSize = NotificationCenter.formatSizeMb(release.apkSizeBytes)
+        val message = "Versión ${release.versionName} disponible ($apkSize)\n\n${release.notes}\n\n¿Deseas descargar e instalar ahora?"
+
+        IptvDialogHelper.showConfirmDialog(
+            context = this,
+            iconResId = R.drawable.ic_notifications,
+            title = "Actualización Disponible",
+            message = message,
+            confirmText = "Actualizar Ahora",
+            cancelText = "Luego",
+            onConfirm = {
+                isUpdateDialogShowing = false
+                downloadAndInstallUpdate(release)
+            },
+            onCancel = {
+                isUpdateDialogShowing = false
+                // El badge permanece visible hasta que se instale o se descarte manualmente
+            }
+        )
+    }
+
+    /** Inicia el diálogo de actualización existente (maneja descarga, progreso e instalación). */
+    private fun downloadAndInstallUpdate(release: GitHubUpdateManager.ReleaseInfo) {
+        // Usar el diálogo existente que ya maneja descarga con progreso e instalación
+        IptvDialogHelper.showAppUpdateDialog(
+            this,
+            GitHubUpdateManager.currentVersionName(this),
+            release,
+            allowSkip = true
+        )
+        // Nota: el diálogo se encarga de todo. El badge se limpia cuando se completa en el diálogo.
+        // Para detectar cuando se cierra, podríamos usar un callback, pero por simplicidad
+        // el usuario verá el badge hasta que reinicie la app o vuelva a verificar.
     }
 
     /** Called after the user switches or removes a server from the account panel. */

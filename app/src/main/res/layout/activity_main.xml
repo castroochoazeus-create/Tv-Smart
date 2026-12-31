@@ -170,22 +170,44 @@
                 app:tint="@color/white" />
 
             <!-- Notifications -->
-            <ImageButton
-                android:id="@+id/btn_notifications"
+            <FrameLayout
+                android:id="@+id/btn_notifications_container"
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_top_icon_selector"
                 android:clickable="true"
-                android:contentDescription="@string/action_notifications"
                 android:focusable="true"
                 android:nextFocusDown="@+id/rv_channels"
                 android:nextFocusLeft="@+id/btn_account"
-                android:nextFocusRight="@+id/btn_network"
-                android:padding="6dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_notifications"
-                app:tint="@color/white" />
+                android:nextFocusRight="@+id/btn_network">
+
+                <ImageButton
+                    android:id="@+id/btn_notifications"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_top_icon_selector"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_notifications"
+                    app:tint="@color/white" />
+
+                <!-- Badge para actualizaciones disponibles -->
+                <TextView
+                    android:id="@+id/tv_notification_badge"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-4dp"
+                    android:layout_marginEnd="-4dp"
+                    android:background="@drawable/bg_notification_badge"
+                    android:gravity="center"
+                    android:text="●"
+                    android:textColor="@color/white"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- Divider -->
             <View

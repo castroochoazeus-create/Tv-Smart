@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
  * - Series seguidas (botón "Notificaciones" en Detalles): avisa cuando el servidor agrega episodios.
  * - Vencimiento próximo de la cuenta.
  * - Mensajes emergentes de carga (se pueden desactivar).
+ * - Actualizaciones de la app (nueva versión disponible).
  * Las preferencias se configuran en Ajustes > Notificaciones.
  */
 object NotificationCenter {
@@ -22,6 +23,13 @@ object NotificationCenter {
     private const val KEY_EXPIRY = "notify_expiry"
     private const val KEY_TOASTS = "notify_toasts"
     private const val KEY_FOLLOWED_PREFIX = "followed_"
+    // App update notifications
+    private const val KEY_UPDATE_AVAILABLE = "update_available"
+    private const val KEY_UPDATE_VERSION = "update_version"
+    private const val KEY_UPDATE_NOTES = "update_notes"
+    private const val KEY_UPDATE_APK_URL = "update_apk_url"
+    private const val KEY_UPDATE_APK_NAME = "update_apk_name"
+    private const val KEY_UPDATE_APK_SIZE = "update_apk_size"
 
     data class FollowedSeries(
         val seriesId: String,
@@ -112,5 +120,63 @@ object NotificationCenter {
             days <= 7 -> "Tu suscripción IPTV vence en $days día(s)."
             else -> null
         }
+    }
+
+    // ==================== APP UPDATE NOTIFICATIONS ====================
+
+    /** Guarda que hay una actualización disponible para mostrar badge y diálogo. */
+    fun setUpdateAvailable(
+        c: Context,
+        versionName: String,
+        notes: String,
+        apkUrl: String,
+        apkName: String,
+        apkSizeBytes: Long
+    ) {
+        prefs(c).edit()
+            .putBoolean(KEY_UPDATE_AVAILABLE, true)
+            .putString(KEY_UPDATE_VERSION, versionName)
+            .putString(KEY_UPDATE_NOTES, notes)
+            .putString(KEY_UPDATE_APK_URL, apkUrl)
+            .putString(KEY_UPDATE_APK_NAME, apkName)
+            .putLong(KEY_UPDATE_APK_SIZE, apkSizeBytes)
+            .apply()
+    }
+
+    /** Verifica si hay una actualización pendiente de mostrar. */
+    fun isUpdateAvailable(c: Context): Boolean = prefs(c).getBoolean(KEY_UPDATE_AVAILABLE, false)
+
+    /** Obtiene la versión de la actualización disponible. */
+    fun getUpdateVersion(c: Context): String? = prefs(c).getString(KEY_UPDATE_VERSION, null)
+
+    /** Obtiene las notas de la actualización. */
+    fun getUpdateNotes(c: Context): String? = prefs(c).getString(KEY_UPDATE_NOTES, null)
+
+    /** Obtiene la URL del APK. */
+    fun getUpdateApkUrl(c: Context): String? = prefs(c).getString(KEY_UPDATE_APK_URL, null)
+
+    /** Obtiene el nombre del archivo APK. */
+    fun getUpdateApkName(c: Context): String? = prefs(c).getString(KEY_UPDATE_APK_NAME, null)
+
+    /** Obtiene el tamaño del APK en bytes. */
+    fun getUpdateApkSize(c: Context): Long = prefs(c).getLong(KEY_UPDATE_APK_SIZE, -1L)
+
+    /** Limpia la notificación de actualización (cuando se instala o se descarta). */
+    fun clearUpdateAvailable(c: Context) {
+        prefs(c).edit()
+            .remove(KEY_UPDATE_AVAILABLE)
+            .remove(KEY_UPDATE_VERSION)
+            .remove(KEY_UPDATE_NOTES)
+            .remove(KEY_UPDATE_APK_URL)
+            .remove(KEY_UPDATE_APK_NAME)
+            .remove(KEY_UPDATE_APK_SIZE)
+            .apply()
+    }
+
+    /** Formatea el tamaño en MB. */
+    fun formatSizeMb(bytes: Long): String {
+        if (bytes <= 0L) return "Tamaño desconocido"
+        val mb = bytes / (1024.0 * 1024.0)
+        return String.format(java.util.Locale.US, "%.1f MB", mb)
     }
 }

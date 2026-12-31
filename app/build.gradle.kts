@@ -29,8 +29,8 @@ android {
         applicationId = "com.example.tvsmart"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.2.1"
         buildConfigField("String", "GITHUB_OWNER", "\"$githubOwner\"")
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
         buildConfigField("String", "GITHUB_TOKEN", "\"$githubToken\"")
