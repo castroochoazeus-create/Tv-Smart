@@ -79,5 +79,8 @@ jobs:
           generate_release_notes: true
           body: |
             Actualización de **Smart IPTV Player (Tv Smart)** `${{ steps.tag.outputs.name }}`.
+
+            Se corrigieron los cortes de los canales en vivo y las notificaciones de las actualizaciones.
+
             ${{ steps.build.outputs.note }}
           files: dist/*.apk
