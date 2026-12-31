@@ -4,8 +4,10 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
@@ -577,6 +579,7 @@ object IptvDialogHelper {
         val etServerUrl: EditText = view.findViewById(R.id.et_server_url)
         val etUsername: EditText = view.findViewById(R.id.et_username)
         val etPassword: EditText = view.findViewById(R.id.et_password)
+        val btnTogglePassword: Button = view.findViewById(R.id.btn_toggle_password)
         val tvStatus: TextView = view.findViewById(R.id.tv_login_status)
         val pbLogin: ProgressBar = view.findViewById(R.id.pb_login)
         val btnConnect: Button = view.findViewById(R.id.btn_login_connect)
@@ -592,6 +595,24 @@ object IptvDialogHelper {
                 etUsername.setText(saved.username)
                 etPassword.setText(saved.password)
             }
+        }
+
+        var passwordVisible = false
+        btnTogglePassword.setOnClickListener {
+            passwordVisible = !passwordVisible
+            val selection = etPassword.selectionEnd
+            etPassword.inputType = if (passwordVisible) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            etPassword.setTypeface(Typeface.DEFAULT)
+            val cursor = selection.coerceIn(0, etPassword.text.length)
+            etPassword.setSelection(cursor)
+            btnTogglePassword.text = context.getString(
+                if (passwordVisible) R.string.xtream_btn_hide_password
+                else R.string.xtream_btn_show_password
+            )
         }
 
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -1460,7 +1481,7 @@ object IptvDialogHelper {
         val serverCount = account["servers_count"] ?: "0"
 
         base.message.text = "👤 Usuario: $username\n🌐 Servidor: $server\n🖥 Servidores guardados: $serverCount\n" +
-            "🟢 Estado: $status | 👥 Conexiones: $maxConn\n⏳ Vencimiento: $expDate\n🤖 User-Agent: $currentUa"
+            "🟢 Estado: $status | 👥 Conexiones máximas: $maxConn\n⏳ Vencimiento: $expDate\n🤖 User-Agent: $currentUa"
 
         base.container.removeAllViews()
         val btnServer = optionButton(context, "🖥 Gestionar Servidores ($serverCount)", heightDp = 44) {

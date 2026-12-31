@@ -24,6 +24,8 @@
     <string name="xtream_hint_username">Nombre de usuario</string>
     <string name="xtream_label_password">Contraseña:</string>
     <string name="xtream_hint_password">••••••••</string>
+    <string name="xtream_btn_show_password">Mostrar</string>
+    <string name="xtream_btn_hide_password">Ocultar</string>
     <string name="xtream_btn_demo">Usar Demo</string>
     <string name="xtream_btn_cancel">Cancelar</string>
     <string name="xtream_btn_connect">Conectar</string>

@@ -187,11 +187,14 @@ object NetworkDiagnostics {
 
     /** Mide el tiempo de conexión al servidor activo (3 intentos, sin enviar credenciales). */
     suspend fun measureServer(context: Context): String = withContext(Dispatchers.IO) {
-        val server = XtreamManager.getActiveServer(context)?.serverUrl
-            ?: return@withContext "Servidor: no hay una sesión activa."
+        val profile = XtreamManager.getActiveServer(context)
+        val server = profile?.serverUrl
+            ?: return@withContext "Servidor: no hay una sesión activa.\nConexiones máximas de la cuenta: —"
+        val maxConnections = profile.maxConnections?.takeIf { it.isNotBlank() } ?: "No disponible"
+        val maxConnectionsLine = "Conexiones máximas de la cuenta: $maxConnections"
         try {
             val uri = URI(server)
-            val host = uri.host ?: return@withContext "Servidor: URL inválida."
+            val host = uri.host ?: return@withContext "Servidor: URL inválida.\n$maxConnectionsLine"
             val port = if (uri.port > 0) uri.port else if (uri.scheme.equals("https", true)) 443 else 80
             val times = mutableListOf<Long>()
             repeat(3) {
@@ -206,9 +209,9 @@ object NetworkDiagnostics {
                 avg < 500 -> "Regular"
                 else -> "Lenta (puede haber cortes)"
             }
-            "Servidor: $host:$port\nRespuesta: $avg ms · $quality"
+            "Servidor: $host:$port\nRespuesta: $avg ms · $quality\n$maxConnectionsLine"
         } catch (e: Exception) {
-            "Servidor: no responde (${e.javaClass.simpleName}). Revisa la URL o tu conexión."
+            "Servidor: no responde (${e.javaClass.simpleName}). Revisa la URL o tu conexión.\n$maxConnectionsLine"
         }
     }
 }
