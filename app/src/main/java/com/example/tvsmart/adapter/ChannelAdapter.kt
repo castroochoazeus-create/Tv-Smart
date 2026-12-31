@@ -1,14 +1,10 @@
 package com.example.tvsmart.adapter
 
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.example.tvsmart.R
@@ -54,7 +50,6 @@ class ChannelAdapter(
 
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val container: View = itemView.findViewById(R.id.channel_item_container)
-        val logoFrame: FrameLayout = itemView.findViewById(R.id.channel_logo_frame)
         val logoImg: ImageView = itemView.findViewById(R.id.channel_logo_img)
         val logoText: TextView = itemView.findViewById(R.id.channel_logo_text)
         val channelName: TextView = itemView.findViewById(R.id.channel_name)
@@ -122,18 +117,6 @@ class ChannelAdapter(
             channel.name
         }
         holder.logoText.text = channel.badgeText
-
-        // Apply custom badge background color
-        val badgeBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 6f * holder.itemView.resources.displayMetrics.density
-            try {
-                setColor(Color.parseColor(channel.badgeColorHex))
-            } catch (_: Exception) {
-                setColor(ContextCompat.getColor(holder.itemView.context, R.color.badge_granja))
-            }
-        }
-        holder.logoFrame.background = badgeBg
 
         // Load channel logo from remote URL if available, else show badge text
         val logosEnabled = showLogos ?: ThemeManager.showChannelLogos(holder.itemView.context).also { showLogos = it }
