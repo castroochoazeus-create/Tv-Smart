@@ -606,6 +606,10 @@ class MainActivity : AppCompatActivity() {
         playChannel(next)
         showCenterFeedback(next.name)
         if (osdRoot.visibility == View.VISIBLE) scheduleOsdHide()
+        // Si el panel de canales está abierto, mover el foco al nuevo canal
+        if (isLiveChannelPanelOpen) {
+            focusLiveChannelPanelRow(next.id)
+        }
     }
 
     private fun cycleAspectRatio() {

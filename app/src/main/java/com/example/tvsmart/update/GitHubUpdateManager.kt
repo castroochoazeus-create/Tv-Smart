@@ -145,15 +145,30 @@ object GitHubUpdateManager {
                 apiClient.newCall(request).execute().use { response ->
                     prefs(context).edit { putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()) }
 
-                    if (response.code == 404) {
-                        return@withContext UpdateCheckResult.Error(
-                            "No se encontró un lanzamiento publicado en GitHub (${repositorySlug()})."
-                        )
-                    }
-                    if (!response.isSuccessful) {
-                        return@withContext UpdateCheckResult.Error(
-                            "GitHub respondió con HTTP ${response.code}."
-                        )
+                    when (response.code) {
+                        401, 403 -> {
+                            return@withContext UpdateCheckResult.Error(
+                                "Error de autenticación (HTTP ${response.code}). " +
+                                "Verifica que el GITHUB_TOKEN tenga ámbito 'repo' y sea válido para repositorios privados."
+                            )
+                        }
+                        404 -> {
+                            val token = BuildConfig.GITHUB_TOKEN
+                            val msg = if (token.isBlank()) {
+                                "No se encontró un lanzamiento publicado en GitHub (${repositorySlug()})."
+                            } else {
+                                "No se encontró un lanzamiento publicado en GitHub (${repositorySlug()}). " +
+                                "Si el repositorio es privado, verifica que el token tenga ámbito 'repo' y acceso al repositorio."
+                            }
+                            return@withContext UpdateCheckResult.Error(msg)
+                        }
+                        else -> {
+                            if (!response.isSuccessful) {
+                                return@withContext UpdateCheckResult.Error(
+                                    "GitHub respondió con HTTP ${response.code}."
+                                )
+                            }
+                        }
                     }
                     val body = response.body?.string().orEmpty()
                     val parsed = parseReleaseJson(body, currentVersionName(context))
@@ -193,9 +208,12 @@ object GitHubUpdateManager {
 
             downloadClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Error al descargar APK (HTTP ${response.code}).")
-                    )
+                    val errorMsg = when (response.code) {
+                        401, 403 -> "Error de autenticación al descargar (HTTP ${response.code}). El token puede no tener acceso al asset del release privado."
+                        404 -> "Asset no encontrado (HTTP 404). El release puede no tener archivos .apk adjuntos."
+                        else -> "Error al descargar APK (HTTP ${response.code})."
+                    }
+                    return@withContext Result.failure(IllegalStateException(errorMsg))
                 }
                 val body = response.body ?: return@withContext Result.failure(
                     IllegalStateException("La respuesta de descarga está vacía.")
