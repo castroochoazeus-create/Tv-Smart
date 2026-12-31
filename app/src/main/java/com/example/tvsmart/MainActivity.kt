@@ -58,6 +58,7 @@ import com.example.tvsmart.util.ConnectionDiagnostics
 import com.example.tvsmart.util.IptvChannelsProvider
 import com.example.tvsmart.util.NotificationCenter
 import com.example.tvsmart.util.ThemeManager
+import com.example.tvsmart.view.ChristmasSnowView
 import com.example.tvsmart.xtream.XtreamManager
 import com.example.tvsmart.xtream.model.XtreamCategory
 import com.example.tvsmart.xtream.model.XtreamCredentials
@@ -104,6 +105,7 @@ class MainActivity : AppCompatActivity() {
 
     // Notification badge
     private lateinit var tvNotificationBadge: TextView
+    private lateinit var christmasSnowView: ChristmasSnowView
 
     // Fullscreen views
     private lateinit var fullscreenContainer: View
@@ -247,6 +249,11 @@ class MainActivity : AppCompatActivity() {
         // oculte al restablecerse. Aquí se aporta el estado del canal y la
         // acción de reanudar al recuperar la conexión.
         ConnectionDiagnostics.setAppStatusProvider { describeAppStatus() }
+        ConnectionDiagnostics.setPlaybackHealthyProvider {
+            val player = exoPlayer
+            player != null && player.playerError == null &&
+                (player.isPlaying || (player.playWhenReady && isLivePlaybackActive()))
+        }
         ConnectionDiagnostics.setOnRestored {
             consecutiveRetries = 0
             recovery?.retryNow()
@@ -260,6 +267,17 @@ class MainActivity : AppCompatActivity() {
         checkInitialXtreamSession()
         clockHandler.post(clockRunnable)
         playerCardContainer.post { playerCardContainer.requestFocus() }
+    }
+
+    /** true cuando la TV en vivo está ocupando el reproductor principal. */
+    private fun isLivePlaybackActive(): Boolean =
+        currentChannel != null && !catalogMode && !destacadosMode
+
+    /** Pausa la nieve animada durante la reproducción o pantallas que la cubren. */
+    private fun updateBackgroundAnimation() {
+        if (!::christmasSnowView.isInitialized || isFinishing || isDestroyed) return
+        val stop = isFullscreen || catalogMode || destacadosMode || exoPlayer?.isPlaying == true
+        if (stop) christmasSnowView.stopAnimation() else christmasSnowView.startAnimation()
     }
 
     // ---------------------------------------------------------------------------------------
@@ -314,6 +332,7 @@ class MainActivity : AppCompatActivity() {
         pbEpgProgress = findViewById(R.id.pb_epg_progress)
         tvEpgNextTitle = findViewById(R.id.tv_epg_next_title)
         tvNotificationBadge = findViewById(R.id.tv_notification_badge)
+        christmasSnowView = findViewById(R.id.christmas_snow_view)
 
         fullscreenContainer = findViewById(R.id.fullscreen_container)
 
@@ -1132,6 +1151,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.channel_list_container)?.visibility = if (show) View.GONE else View.VISIBLE
         // Evita que la barra superior intente mover el foco a la tarjeta del reproductor oculta.
         playerCardContainer.isFocusable = !show
+        updateBackgroundAnimation()
     }
 
     private fun ratingValue(item: MediaItemModel): Double = item.rating.toDoubleOrNull() ?: 0.0
@@ -1472,6 +1492,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.channel_list_container)?.visibility =
             if (show) View.GONE else View.VISIBLE
         playerCardContainer.isFocusable = !show
+        updateBackgroundAnimation()
     }
 
     /** Cierra el catálogo y devuelve la pantalla al reproductor y la lista de canales. */
@@ -1645,6 +1666,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updatePlayPauseIcon()
+                updateBackgroundAnimation()
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -1755,27 +1777,31 @@ class MainActivity : AppCompatActivity() {
     private fun startUpdatePolling() {
         updatePollJob?.cancel()
         updatePollJob = lifecycleScope.launch {
+            refreshUpdateState()
+            // Deja terminar la carga inicial y el arranque del canal antes de consultar la red.
+            delay(UPDATE_POLL_INITIAL_DELAY_MS)
             while (isActive) {
-                refreshUpdateState()
                 checkForAppUpdates()
                 delay(UPDATE_POLL_TICK_MS)
             }
         }
         serverAlertsJob?.cancel()
         serverAlertsJob = lifecycleScope.launch {
+            delay(SERVER_ALERTS_INITIAL_DELAY_MS)
             while (isActive) {
-                NotificationCenter.refreshEpisodeAlerts(this@MainActivity)
-                updateNotificationBadge()
+                // Consultar la API del servidor durante la reproducción en vivo puede agotar
+                // las conexiones del proveedor y cortar el canal; solo se actualiza en reposo.
+                if (!isLivePlaybackActive()) {
+                    NotificationCenter.refreshEpisodeAlerts(this@MainActivity)
+                    updateNotificationBadge()
+                }
                 delay(SERVER_ALERTS_REFRESH_MS)
             }
         }
     }
 
     private suspend fun checkForAppUpdates() {
-        if (!GitHubUpdateManager.isAutoCheckEnabled(this)) {
-            refreshUpdateState()
-            return
-        }
+        if (!GitHubUpdateManager.isAutoCheckEnabled(this)) return
         val result = GitHubUpdateManager.checkForUpdates(this, force = false)
         handleUpdateResult(result)
     }
@@ -2026,6 +2052,7 @@ class MainActivity : AppCompatActivity() {
             fullscreenContainer.isFocusable = false
             focusCurrentChannel()
         }
+        updateBackgroundAnimation()
     }
 
     private fun enterFullscreenLayout() {
@@ -2322,6 +2349,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        updateBackgroundAnimation()
     }
 
     override fun onPause() {
@@ -2332,6 +2360,7 @@ class MainActivity : AppCompatActivity() {
         serverAlertsJob = null
         osdHandler.removeCallbacks(osdHideRunnable)
         hideLiveChannelPanel(restoreFocus = false)
+        if (::christmasSnowView.isInitialized) christmasSnowView.stopAnimation()
         recovery?.pause()
         // Stop (not just pause) so the hardware video decoder is released. Otherwise, when
         // DetailsActivity/PlaybackActivity opens a second ExoPlayer, low-end TV boxes freeze.
@@ -2340,6 +2369,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        ConnectionDiagnostics.setAppStatusProvider(null)
+        ConnectionDiagnostics.setPlaybackHealthyProvider(null)
+        ConnectionDiagnostics.setOnRestored {}
         favoritesJob?.cancel()
         destacadosJob?.cancel()
         updatePollJob?.cancel()
@@ -2365,8 +2397,10 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_FEATURED = 30
         private const val ENRICH_FEATURED = 12
         private const val RETRIES_BEFORE_DIAGNOSTICS = 3
-        private const val UPDATE_POLL_TICK_MS = 15_000L
-        private const val SERVER_ALERTS_REFRESH_MS = 5 * 60 * 1000L
+        private const val UPDATE_POLL_INITIAL_DELAY_MS = 10_000L
+        private const val UPDATE_POLL_TICK_MS = 30_000L
+        private const val SERVER_ALERTS_INITIAL_DELAY_MS = 25_000L
+        private const val SERVER_ALERTS_REFRESH_MS = 30 * 60 * 1000L
         private const val CHANNEL_PANEL_AUTO_HIDE_MS = 6_000L
         private const val LIVE_PANEL_MARGIN_DP = 24
         private const val LIVE_CATEGORIES_PANEL_WIDTH_DP = 240

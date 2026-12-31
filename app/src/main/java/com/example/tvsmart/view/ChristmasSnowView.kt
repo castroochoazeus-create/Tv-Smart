@@ -91,6 +91,14 @@ class ChristmasSnowView @JvmOverloads constructor(
     private var santaSpeed = 2.5f
 
     private var animating = false
+    private var windowVisible = true
+
+    // Rutas reutilizadas: evita crear objetos Path en cada fotograma.
+    private val distantForestPath = Path()
+    private val nearForestPath = Path()
+    private val santaPath = Path()
+    private var forestWidth = 0f
+    private var forestHeight = 0f
 
     init {
         isClickable = false
@@ -100,6 +108,7 @@ class ChristmasSnowView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         initParticles(w, h)
+        buildForestPaths(w.toFloat(), h.toFloat())
         if (santaX < 0) {
             santaX = -300f
             santaY = h * 0.18f
@@ -182,14 +191,22 @@ class ChristmasSnowView @JvmOverloads constructor(
         stopAnimation()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        windowVisible = visibility == VISIBLE
+        if (windowVisible && animating) invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // 1. Dibujar bosque de pinos en el fondo
-        drawWinterForest(canvas, w, h)
+        // 1. Dibujar bosque de pinos en el fondo (rutas ya calculadas)
+        if (forestWidth != w || forestHeight != h) buildForestPaths(w, h)
+        canvas.drawPath(distantForestPath, paintDistantPine)
+        canvas.drawPath(nearForestPath, paintNearPine)
 
         // 2. Dibujar nevada, bokeh y destellos
         for (p in particles) {
@@ -237,43 +254,41 @@ class ChristmasSnowView @JvmOverloads constructor(
 
         drawSantaSleighAndReindeer(canvas, santaX, santaY + sin(santaX * 0.02f) * 6f)
 
-        if (animating) {
-            postInvalidateOnAnimation()
+        if (animating && windowVisible) {
+            postInvalidateDelayed(FRAME_DELAY_MS)
         }
     }
 
-    private fun drawWinterForest(canvas: Canvas, w: Float, h: Float) {
+    private fun buildForestPaths(w: Float, h: Float) {
+        forestWidth = w
+        forestHeight = h
         val groundY = h * 0.95f
 
         // Pinos lejanos (siluetas oscuras de fondo)
-        val pathDistant = Path().apply {
-            moveTo(0f, h + 30f)
-            var currentX = 0f
-            while (currentX < w + 60f) {
-                val peakH = 100f + (currentX.toInt() % 7) * 15f
-                lineTo(currentX + 30f, groundY - 20f - peakH)
-                lineTo(currentX + 60f, groundY - 10f)
-                currentX += 60f
-            }
-            lineTo(w, h + 30f)
-            close()
+        distantForestPath.reset()
+        distantForestPath.moveTo(0f, h + 30f)
+        var currentX = 0f
+        while (currentX < w + 60f) {
+            val peakH = 100f + (currentX.toInt() % 7) * 15f
+            distantForestPath.lineTo(currentX + 30f, groundY - 20f - peakH)
+            distantForestPath.lineTo(currentX + 60f, groundY - 10f)
+            currentX += 60f
         }
-        canvas.drawPath(pathDistant, paintDistantPine)
+        distantForestPath.lineTo(w, h + 30f)
+        distantForestPath.close()
 
         // Pinos cercanos
-        val pathNear = Path().apply {
-            moveTo(0f, h + 30f)
-            var currentX = -20f
-            while (currentX < w + 80f) {
-                val peakH = 130f + ((currentX.toInt() * 3) % 9) * 20f
-                lineTo(currentX + 40f, groundY - peakH)
-                lineTo(currentX + 80f, groundY + 30f)
-                currentX += 75f
-            }
-            lineTo(w, h + 30f)
-            close()
+        nearForestPath.reset()
+        nearForestPath.moveTo(0f, h + 30f)
+        currentX = -20f
+        while (currentX < w + 80f) {
+            val peakH = 130f + ((currentX.toInt() * 3) % 9) * 20f
+            nearForestPath.lineTo(currentX + 40f, groundY - peakH)
+            nearForestPath.lineTo(currentX + 80f, groundY + 30f)
+            currentX += 75f
         }
-        canvas.drawPath(pathNear, paintNearPine)
+        nearForestPath.lineTo(w, h + 30f)
+        nearForestPath.close()
     }
 
     private fun drawSantaSleighAndReindeer(canvas: Canvas, startX: Float, startY: Float) {
@@ -299,16 +314,20 @@ class ChristmasSnowView @JvmOverloads constructor(
 
         canvas.drawLine(startX + 40f, startY + 10f, startX + 60f, startY + 6f, paintHarness)
 
-        val pathSleigh = Path().apply {
-            moveTo(startX, startY + 15f)
-            quadTo(startX + 10f, startY + 28f, startX + 35f, startY + 28f)
-            lineTo(startX + 45f, startY + 10f)
-            lineTo(startX + 20f, startY + 10f)
-            close()
-        }
-        canvas.drawPath(pathSleigh, paintSleigh)
+        santaPath.reset()
+        santaPath.moveTo(startX, startY + 15f)
+        santaPath.quadTo(startX + 10f, startY + 28f, startX + 35f, startY + 28f)
+        santaPath.lineTo(startX + 45f, startY + 10f)
+        santaPath.lineTo(startX + 20f, startY + 10f)
+        santaPath.close()
+        canvas.drawPath(santaPath, paintSleigh)
 
         canvas.drawCircle(startX + 25f, startY + 4f, 8f, paintSleigh)
         canvas.drawCircle(startX + 28f, startY - 2f, 3f, paintSnow)
+    }
+
+    companion object {
+        // La nieve decorativa no necesita 60 fps; limitar el redibujado reduce CPU/GPU.
+        private const val FRAME_DELAY_MS = 50L
     }
 }

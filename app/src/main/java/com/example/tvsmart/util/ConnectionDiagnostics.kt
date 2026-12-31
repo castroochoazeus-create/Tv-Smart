@@ -49,6 +49,9 @@ object ConnectionDiagnostics {
     /** Estado del equipo para el nodo «Equipo» del diagrama. Lo aporta MainActivity cuando existe. */
     private var appStatusProvider: (() -> String)? = null
 
+    /** Indica si la reproducción está activa y estable; evita sondear la red mientras se ve TV. */
+    private var playbackHealthyProvider: (() -> Boolean)? = null
+
     /** Acción al restablecerse (reintentar el reproductor, recargar canales…). */
     private var onRestored: () -> Unit = {}
 
@@ -108,6 +111,14 @@ object ConnectionDiagnostics {
     fun setAppStatusProvider(provider: (() -> String)?) {
         appStatusProvider = provider
     }
+
+    /** MainActivity indica si hay reproducción activa sin errores. */
+    fun setPlaybackHealthyProvider(provider: (() -> Boolean)?) {
+        playbackHealthyProvider = provider
+    }
+
+    private fun isPlaybackHealthy(): Boolean =
+        try { playbackHealthyProvider?.invoke() == true } catch (_: Throwable) { false }
 
     /** MainActivity aporta cómo reanudar al restablecerse. */
     fun setOnRestored(callback: () -> Unit) {
@@ -174,6 +185,8 @@ object ConnectionDiagnostics {
                 true
             }
         ) return
+        // Las comprobaciones silenciosas no deben competir con una reproducción saludable.
+        if (reason == null && offlineReason == null && isPlaybackHealthy()) return
         lastCheckAt = now
         checkJob = scope.launch {
             val report = try {
@@ -297,6 +310,6 @@ object ConnectionDiagnostics {
     }
 
     private const val CHECK_COOLDOWN_MS = 20_000L
-    private const val PERIODIC_INTERVAL_MS = 25_000L
+    private const val PERIODIC_INTERVAL_MS = 60_000L
     private const val DISMISS_RESHOW_DELAY_MS = 12_000L
 }
