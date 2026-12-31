@@ -789,8 +789,17 @@ object IptvDialogHelper {
     // Avisos, red y pantalla
     // ---------------------------------------------------------------------------------------
 
-    /** Centro de avisos real: vencimiento, episodios nuevos de series seguidas y estado de red. */
-    fun showNotifications(context: Context, onOpenSeries: (MediaItemModel) -> Unit) {
+    /**
+     * Centro de avisos real: actualización disponible, vencimiento, episodios nuevos de series
+     * seguidas y estado de red.
+     */
+    fun showNotifications(
+        context: Context,
+        onDismiss: (() -> Unit)? = null,
+        onOpenSeries: (MediaItemModel) -> Unit
+    ) {
+        val storedAlerts = NotificationCenter.getEpisodeAlerts(context)
+        NotificationCenter.clearEpisodeAlerts(context)
         val base = createBaseDialog(context, large = true)
         base.icon.setImageResource(R.drawable.ic_notifications)
         base.title.text = context.getString(R.string.dialog_notifications_title)
@@ -802,13 +811,34 @@ object IptvDialogHelper {
         base.btnClose.requestFocus()
 
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-        base.dialog.setOnDismissListener { scope.cancel() }
+        base.dialog.setOnDismissListener {
+            scope.cancel()
+            onDismiss?.invoke()
+        }
         scope.launch {
             val lines = mutableListOf<String>()
-            NotificationCenter.expiryWarning(context)?.let { lines += "⏳ $it" }
-            if (!isNetworkAvailable(context)) lines += "📶 Sin conexión a Internet."
+            val online = isNetworkAvailable(context)
 
-            val alerts = NotificationCenter.checkNewEpisodes(context)
+            val updateRelease = if (NotificationCenter.isUpdateAvailable(context)) {
+                NotificationCenter.getUpdateRelease(context)
+            } else null
+            if (updateRelease != null) {
+                list.addView(optionButton(context, "⬆️ Actualización disponible: v${updateRelease.versionName} · Actualizar") {
+                    base.dialog.dismiss()
+                    showAppUpdateDialog(
+                        context,
+                        GitHubUpdateManager.currentVersionName(context),
+                        updateRelease,
+                        allowSkip = true
+                    )
+                })
+            }
+
+            NotificationCenter.expiryWarning(context)?.let { lines += "⏳ $it" }
+            if (!online) lines += "📶 Sin conexión a Internet."
+
+            val liveAlerts = if (online) NotificationCenter.checkNewEpisodes(context) else emptyList()
+            val alerts = if (liveAlerts.isEmpty() && storedAlerts.isNotEmpty()) storedAlerts else liveAlerts
             alerts.forEach { alert ->
                 val label = "🆕 ${alert.series.title}: ${alert.newCount} episodio(s) nuevo(s)"
                 list.addView(optionButton(context, label) {
@@ -832,6 +862,7 @@ object IptvDialogHelper {
                 lines += "Los avisos de episodios están desactivados en Ajustes > Notificaciones."
             }
             base.message.text = lines.joinToString("\n")
+            base.message.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
             if (list.childCount > 0) list.getChildAt(0).requestFocus()
         }
     }
@@ -1657,7 +1688,8 @@ object IptvDialogHelper {
         context: Context,
         currentVersion: String,
         release: GitHubUpdateManager.ReleaseInfo,
-        allowSkip: Boolean = false
+        allowSkip: Boolean = false,
+        onDismiss: (() -> Unit)? = null
     ) {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return
 
@@ -1703,6 +1735,7 @@ object IptvDialogHelper {
         if (allowSkip) {
             btnSkip = optionButton(context, "Omitir versión ${release.versionName}") {
                 GitHubUpdateManager.skipVersion(context, release.versionName)
+                NotificationCenter.clearUpdateAvailable(context)
                 base.dialog.dismiss()
             }
             base.container.addView(btnSkip)
@@ -1727,6 +1760,7 @@ object IptvDialogHelper {
             }
             try {
                 context.startActivity(GitHubUpdateManager.createInstallIntent(context, apkFile))
+                NotificationCenter.clearUpdateAvailable(context)
                 base.dialog.dismiss()
             } catch (e: Exception) {
                 statusView.visibility = View.VISIBLE
@@ -1788,6 +1822,7 @@ object IptvDialogHelper {
         base.dialog.setOnDismissListener {
             downloadJob?.cancel()
             scope.cancel()
+            onDismiss?.invoke()
         }
 
         base.dialog.show()

@@ -65,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -191,14 +192,15 @@ class MainActivity : AppCompatActivity() {
     private var destacadosJob: Job? = null
     private var epgJob: Job? = null
     private var loadJob: Job? = null
-    private var updateCheckJob: Job? = null
+    private var updatePollJob: Job? = null
+    private var serverAlertsJob: Job? = null
     private var isUpdateDialogShowing = false
+    private var promptedUpdateVersion: String? = null
     private var lastActiveScopeId: String? = null
     private var lastMenuSignature: String = ""
     private var exitConfirmed = false
     private var initialPlaybackDone = false
     private var expiryShown = false
-    private var updateCheckStarted = false
 
     /** Reintentos seguidos del reproductor sin llegar a reproducir (indica servidor caído). */
     private var consecutiveRetries = 0
@@ -791,7 +793,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btn_notifications_container).setOnClickListener {
-            IptvDialogHelper.showNotifications(this) { media ->
+            IptvDialogHelper.showNotifications(
+                this,
+                onDismiss = { updateNotificationBadge() }
+            ) { media ->
                 startActivity(DetailsActivity.createIntent(this, media))
             }
         }
@@ -1731,25 +1736,55 @@ class MainActivity : AppCompatActivity() {
                 IptvDialogHelper.showDialog(this, R.drawable.ic_notifications, "Aviso de cuenta", warning)
             }
         }
-        checkForAppUpdatesOnStartup()
     }
 
-    private fun checkForAppUpdatesOnStartup() {
-        if (updateCheckStarted || !GitHubUpdateManager.shouldAutoCheckNow(this)) return
-        updateCheckStarted = true
-        updateCheckJob?.cancel()
-        updateCheckJob = lifecycleScope.launch {
-            val result = GitHubUpdateManager.checkForUpdates(this@MainActivity, force = false)
-            handleUpdateResult(result)
+    /** Descarta una actualización guardada que ya no es más reciente que la versión instalada. */
+    private fun sanitizeStoredUpdate() {
+        if (!NotificationCenter.isUpdateAvailable(this)) return
+        val savedVersion = NotificationCenter.getUpdateVersion(this)
+        val currentVersion = GitHubUpdateManager.currentVersionName(this)
+        if (savedVersion.isNullOrBlank() || !GitHubUpdateManager.isNewerVersion(savedVersion, currentVersion)) {
+            NotificationCenter.clearUpdateAvailable(this)
         }
     }
 
-    /** Maneja el resultado de la verificación de actualizaciones: guarda en NotificationCenter, muestra badge y diálogo. */
+    /**
+     * Comprueba actualizaciones y avisos del servidor mientras la pantalla principal está en
+     * primer plano. La comprobación de GitHub respeta el intervalo automático configurado.
+     */
+    private fun startUpdatePolling() {
+        updatePollJob?.cancel()
+        updatePollJob = lifecycleScope.launch {
+            while (isActive) {
+                refreshUpdateState()
+                checkForAppUpdates()
+                delay(UPDATE_POLL_TICK_MS)
+            }
+        }
+        serverAlertsJob?.cancel()
+        serverAlertsJob = lifecycleScope.launch {
+            while (isActive) {
+                NotificationCenter.refreshEpisodeAlerts(this@MainActivity)
+                updateNotificationBadge()
+                delay(SERVER_ALERTS_REFRESH_MS)
+            }
+        }
+    }
+
+    private suspend fun checkForAppUpdates() {
+        if (!GitHubUpdateManager.isAutoCheckEnabled(this)) {
+            refreshUpdateState()
+            return
+        }
+        val result = GitHubUpdateManager.checkForUpdates(this, force = false)
+        handleUpdateResult(result)
+    }
+
+    /** Maneja el resultado de la verificación: guarda la actualización, actualiza badge y diálogo. */
     private fun handleUpdateResult(result: GitHubUpdateManager.UpdateCheckResult) {
         when (result) {
             is GitHubUpdateManager.UpdateCheckResult.UpdateAvailable -> {
                 val release = result.release
-                // Guardar info de actualización para badge y diálogo persistente
                 NotificationCenter.setUpdateAvailable(
                     this,
                     versionName = release.versionName,
@@ -1758,71 +1793,54 @@ class MainActivity : AppCompatActivity() {
                     apkName = release.apkName,
                     apkSizeBytes = release.apkSizeBytes
                 )
-                // Mostrar badge en el icono de notificaciones
-                updateNotificationBadge(true)
-                // Mostrar diálogo flotante si la app está en primer plano
-                if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                    showUpdateAvailableDialog(release)
-                }
+                refreshUpdateState()
             }
             is GitHubUpdateManager.UpdateCheckResult.UpToDate -> {
-                // Si estaba en fecha, limpiar cualquier notificación previa
                 NotificationCenter.clearUpdateAvailable(this)
-                updateNotificationBadge(false)
+                updateNotificationBadge()
             }
-            else -> {
-                // Error o no configurado - solo actualizar badge si hay uno guardado
-                updateNotificationBadge(NotificationCenter.isUpdateAvailable(this))
-            }
+            else -> refreshUpdateState()
         }
     }
 
-    /** Actualiza la visibilidad del badge en el icono de notificaciones. */
-    private fun updateNotificationBadge(show: Boolean) {
+    private fun refreshUpdateState() {
+        updateNotificationBadge()
+        maybeShowStoredUpdateDialog()
+    }
+
+    /** Muestra la ventana flotante de actualización una vez por versión y sesión. */
+    private fun maybeShowStoredUpdateDialog() {
+        if (isUpdateDialogShowing || isFinishing || isDestroyed) return
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        if (!NotificationCenter.isUpdateAvailable(this)) return
+        val release = NotificationCenter.getUpdateRelease(this) ?: return
+        if (promptedUpdateVersion == release.versionName) return
+        promptedUpdateVersion = release.versionName
+        showUpdateAvailableDialog(release)
+    }
+
+    /** Actualiza el indicador del icono de notificaciones (actualización o avisos del servidor). */
+    private fun updateNotificationBadge() {
         if (::tvNotificationBadge.isInitialized) {
-            tvNotificationBadge.visibility = if (show) View.VISIBLE else View.GONE
+            tvNotificationBadge.visibility =
+                if (NotificationCenter.hasNotifications(this)) View.VISIBLE else View.GONE
         }
     }
 
-    /** Muestra un diálogo flotante no intrusivo cuando hay actualización disponible. */
+    /** Muestra la ventana flotante de actualización en la pantalla principal. */
     private fun showUpdateAvailableDialog(release: GitHubUpdateManager.ReleaseInfo) {
-        // Evitar mostrar múltiples diálogos
-        if (isUpdateDialogShowing) return
+        if (isUpdateDialogShowing || isFinishing || isDestroyed) return
         isUpdateDialogShowing = true
-
-        val apkSize = NotificationCenter.formatSizeMb(release.apkSizeBytes)
-        val message = "Versión ${release.versionName} disponible ($apkSize)\n\n${release.notes}\n\n¿Deseas descargar e instalar ahora?"
-
-        IptvDialogHelper.showConfirmDialog(
+        IptvDialogHelper.showAppUpdateDialog(
             context = this,
-            iconResId = R.drawable.ic_notifications,
-            title = "Actualización Disponible",
-            message = message,
-            confirmText = "Actualizar Ahora",
-            cancelText = "Luego",
-            onConfirm = {
+            currentVersion = GitHubUpdateManager.currentVersionName(this),
+            release = release,
+            allowSkip = true,
+            onDismiss = {
                 isUpdateDialogShowing = false
-                downloadAndInstallUpdate(release)
-            },
-            onCancel = {
-                isUpdateDialogShowing = false
-                // El badge permanece visible hasta que se instale o se descarte manualmente
+                updateNotificationBadge()
             }
         )
-    }
-
-    /** Inicia el diálogo de actualización existente (maneja descarga, progreso e instalación). */
-    private fun downloadAndInstallUpdate(release: GitHubUpdateManager.ReleaseInfo) {
-        // Usar el diálogo existente que ya maneja descarga con progreso e instalación
-        IptvDialogHelper.showAppUpdateDialog(
-            this,
-            GitHubUpdateManager.currentVersionName(this),
-            release,
-            allowSkip = true
-        )
-        // Nota: el diálogo se encarga de todo. El badge se limpia cuando se completa en el diálogo.
-        // Para detectar cuando se cierra, podríamos usar un callback, pero por simplicidad
-        // el usuario verá el badge hasta que reinicie la app o vuelva a verificar.
     }
 
     /** Called after the user switches or removes a server from the account panel. */
@@ -2273,6 +2291,9 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
+        sanitizeStoredUpdate()
+        updateNotificationBadge()
+        startUpdatePolling()
         if (menuSignature() != lastMenuSignature) setupCategoryMenu()
         channelAdapter.setChannels(displayedItems)
         channelAdapter.updateSelectedChannel(currentChannel?.id.orEmpty())
@@ -2305,6 +2326,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        updatePollJob?.cancel()
+        updatePollJob = null
+        serverAlertsJob?.cancel()
+        serverAlertsJob = null
         osdHandler.removeCallbacks(osdHideRunnable)
         hideLiveChannelPanel(restoreFocus = false)
         recovery?.pause()
@@ -2317,7 +2342,8 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         favoritesJob?.cancel()
         destacadosJob?.cancel()
-        updateCheckJob?.cancel()
+        updatePollJob?.cancel()
+        serverAlertsJob?.cancel()
         loadingHandler.removeCallbacks(showLoadingRunnable)
         clockHandler.removeCallbacks(clockRunnable)
         osdHandler.removeCallbacksAndMessages(null)
@@ -2339,6 +2365,8 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_FEATURED = 30
         private const val ENRICH_FEATURED = 12
         private const val RETRIES_BEFORE_DIAGNOSTICS = 3
+        private const val UPDATE_POLL_TICK_MS = 15_000L
+        private const val SERVER_ALERTS_REFRESH_MS = 5 * 60 * 1000L
         private const val CHANNEL_PANEL_AUTO_HIDE_MS = 6_000L
         private const val LIVE_PANEL_MARGIN_DP = 24
         private const val LIVE_CATEGORIES_PANEL_WIDTH_DP = 240

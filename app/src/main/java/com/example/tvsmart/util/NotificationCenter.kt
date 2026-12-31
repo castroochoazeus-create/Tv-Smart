@@ -1,7 +1,10 @@
 package com.example.tvsmart.util
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.example.tvsmart.model.MediaItemModel
+import com.example.tvsmart.update.GitHubUpdateManager
 import com.example.tvsmart.xtream.XtreamManager
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -23,6 +26,7 @@ object NotificationCenter {
     private const val KEY_EXPIRY = "notify_expiry"
     private const val KEY_TOASTS = "notify_toasts"
     private const val KEY_FOLLOWED_PREFIX = "followed_"
+    private const val KEY_EPISODE_ALERTS = "episode_alerts"
     // App update notifications
     private const val KEY_UPDATE_AVAILABLE = "update_available"
     private const val KEY_UPDATE_VERSION = "update_version"
@@ -80,6 +84,7 @@ object NotificationCenter {
 
     fun unfollow(c: Context, seriesId: String) {
         saveFollowed(c, getFollowed(c).filterNot { it.seriesId == seriesId })
+        saveEpisodeAlerts(c, getEpisodeAlerts(c).filterNot { it.series.seriesId == seriesId })
     }
 
     /** Actualiza el conteo conocido cuando el usuario abre la serie (marca los avisos como vistos). */
@@ -89,11 +94,84 @@ object NotificationCenter {
         val list = getFollowed(c)
         if (list.none { it.seriesId == item.id }) return
         saveFollowed(c, list.map { if (it.seriesId == item.id) it.copy(episodeCount = count) else it })
+        saveEpisodeAlerts(c, getEpisodeAlerts(c).filterNot { it.series.seriesId == item.id })
+    }
+
+    fun getEpisodeAlerts(c: Context): List<NewEpisodesAlert> {
+        val raw = prefs(c).getString(KEY_EPISODE_ALERTS, null) ?: return emptyList()
+        return try {
+            val type = object : TypeToken<List<NewEpisodesAlert>>() {}.type
+            gson.fromJson<List<NewEpisodesAlert>>(raw, type) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveEpisodeAlerts(c: Context, alerts: List<NewEpisodesAlert>) {
+        if (alerts.isEmpty()) {
+            prefs(c).edit().remove(KEY_EPISODE_ALERTS).apply()
+        } else {
+            prefs(c).edit().putString(KEY_EPISODE_ALERTS, gson.toJson(alerts)).apply()
+        }
+    }
+
+    fun clearEpisodeAlerts(c: Context) {
+        prefs(c).edit().remove(KEY_EPISODE_ALERTS).apply()
+    }
+
+    /** Hay avisos pendientes: actualización de la app, vencimiento próximo o episodios nuevos. */
+    fun hasNotifications(c: Context): Boolean =
+        isUpdateAvailable(c) || expiryWarning(c) != null || getEpisodeAlerts(c).isNotEmpty()
+
+    /**
+     * Consulta el servidor para las series seguidas y guarda los avisos para el indicador de la
+     * pantalla principal. Si no hay red o falla una serie, conserva el aviso ya conocido.
+     */
+    suspend fun refreshEpisodeAlerts(c: Context): List<NewEpisodesAlert> = withContext(Dispatchers.IO) {
+        val followed = getFollowed(c)
+        if (!newEpisodesEnabled(c) || followed.isEmpty()) {
+            saveEpisodeAlerts(c, emptyList())
+            return@withContext emptyList()
+        }
+        if (!hasInternet(c)) return@withContext getEpisodeAlerts(c)
+        if (XtreamManager.getSavedCredentials(c) == null) {
+            saveEpisodeAlerts(c, emptyList())
+            return@withContext emptyList()
+        }
+        val previous = getEpisodeAlerts(c).associateBy { it.series.seriesId }
+        val alerts = mutableListOf<NewEpisodesAlert>()
+        for (item in followed) {
+            val base = MediaItemModel(id = item.seriesId, title = item.title, isSeries = true)
+            val details = try {
+                XtreamManager.loadSeriesDetails(base)
+            } catch (_: Exception) {
+                previous[item.seriesId]?.let { alerts += it }
+                continue
+            }
+            if (details.seasons.isEmpty()) {
+                previous[item.seriesId]?.let { alerts += it }
+                continue
+            }
+            val count = details.seasons.values.sumOf { it.size }
+            if (count > item.episodeCount && item.episodeCount > 0) {
+                alerts += NewEpisodesAlert(item, count - item.episodeCount)
+            }
+        }
+        saveEpisodeAlerts(c, alerts)
+        alerts
+    }
+
+    private fun hasInternet(c: Context): Boolean {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     /** Consulta el servidor por cada serie seguida y devuelve las que tienen episodios nuevos. */
     suspend fun checkNewEpisodes(c: Context): List<NewEpisodesAlert> = withContext(Dispatchers.IO) {
         if (!newEpisodesEnabled(c)) return@withContext emptyList()
+        if (getFollowed(c).isEmpty()) return@withContext emptyList()
+        if (XtreamManager.getSavedCredentials(c) == null) return@withContext emptyList()
         val alerts = mutableListOf<NewEpisodesAlert>()
         for (followed in getFollowed(c)) {
             val base = MediaItemModel(id = followed.seriesId, title = followed.title, isSeries = true)
@@ -160,6 +238,22 @@ object NotificationCenter {
 
     /** Obtiene el tamaño del APK en bytes. */
     fun getUpdateApkSize(c: Context): Long = prefs(c).getLong(KEY_UPDATE_APK_SIZE, -1L)
+
+    /** Reconstruye la información de la actualización guardada para mostrarla de nuevo. */
+    fun getUpdateRelease(c: Context): GitHubUpdateManager.ReleaseInfo? {
+        val version = getUpdateVersion(c)?.takeIf { it.isNotBlank() } ?: return null
+        val apkUrl = getUpdateApkUrl(c)?.takeIf { it.isNotBlank() } ?: return null
+        return GitHubUpdateManager.ReleaseInfo(
+            tagName = "v$version",
+            versionName = version,
+            releaseName = "v$version",
+            notes = getUpdateNotes(c).orEmpty(),
+            apkUrl = apkUrl,
+            apkName = getUpdateApkName(c)?.takeIf { it.isNotBlank() } ?: "tv-smart-$version.apk",
+            apkSizeBytes = getUpdateApkSize(c),
+            htmlUrl = ""
+        )
+    }
 
     /** Limpia la notificación de actualización (cuando se instala o se descarta). */
     fun clearUpdateAvailable(c: Context) {

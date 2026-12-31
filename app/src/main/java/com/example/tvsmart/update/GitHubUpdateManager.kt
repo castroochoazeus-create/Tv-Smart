@@ -29,7 +29,8 @@ object GitHubUpdateManager {
     private const val KEY_AUTO_CHECK = "auto_check_enabled"
     private const val KEY_LAST_CHECK_MS = "last_check_ms"
     private const val KEY_SKIPPED_VERSION = "skipped_version"
-    private const val AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    private const val AUTO_CHECK_INTERVAL_MS = 60 * 1000L
+    private const val AUTO_CHECK_INTERVAL_AUTH_MS = 30 * 1000L
     private const val UPDATES_DIR = "updates"
 
     data class ReleaseInfo(
@@ -45,6 +46,8 @@ object GitHubUpdateManager {
 
     sealed class UpdateCheckResult {
         data object NotConfigured : UpdateCheckResult()
+        /** No se consultó GitHub porque el intervalo mínimo entre comprobaciones aún no se cumple. */
+        data object NotChecked : UpdateCheckResult()
         data class UpToDate(val currentVersion: String) : UpdateCheckResult()
         data class UpdateAvailable(val currentVersion: String, val release: ReleaseInfo) : UpdateCheckResult()
         data class Error(val message: String) : UpdateCheckResult()
@@ -124,10 +127,18 @@ object GitHubUpdateManager {
         prefs(context).edit { putString(KEY_SKIPPED_VERSION, normalizeVersion(versionName)) }
     }
 
+    private fun hasValidToken(): Boolean {
+        val token = BuildConfig.GITHUB_TOKEN
+        return token.isNotBlank() && isValidGitHubToken(token)
+    }
+
+    fun autoCheckIntervalMs(): Long =
+        if (hasValidToken()) AUTO_CHECK_INTERVAL_AUTH_MS else AUTO_CHECK_INTERVAL_MS
+
     fun shouldAutoCheckNow(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         if (!isAutoCheckEnabled(context) || !isConfigured()) return false
         val lastCheck = prefs(context).getLong(KEY_LAST_CHECK_MS, 0L)
-        return (nowMs - lastCheck) >= AUTO_CHECK_INTERVAL_MS
+        return (nowMs - lastCheck) >= autoCheckIntervalMs()
     }
 
     fun currentVersionName(context: Context): String = try {
@@ -140,7 +151,7 @@ object GitHubUpdateManager {
         withContext(Dispatchers.IO) {
             if (!isConfigured()) return@withContext UpdateCheckResult.NotConfigured
             if (!force && !shouldAutoCheckNow(context)) {
-                return@withContext UpdateCheckResult.UpToDate(currentVersionName(context))
+                return@withContext UpdateCheckResult.NotChecked
             }
 
             val url = "https://api.github.com/repos/${githubOwner()}/${githubRepo()}/releases/latest"
@@ -194,6 +205,7 @@ object GitHubUpdateManager {
                     parsed
                 }
             } catch (e: Exception) {
+                prefs(context).edit { putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()) }
                 UpdateCheckResult.Error(
                     e.message ?: "No se pudo conectar con GitHub para buscar actualizaciones."
                 )

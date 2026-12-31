@@ -612,11 +612,23 @@ class SettingsActivity : AppCompatActivity() {
                         "Define tu usuario en gradle.properties (github.owner=tu_usuario) o compila la APK desde GitHub Actions para activar las actualizaciones automáticas."
                     )
                 }
+                is GitHubUpdateManager.UpdateCheckResult.NotChecked -> {
+                    tvUpdateStatus.text = "Comprobar"
+                }
                 is GitHubUpdateManager.UpdateCheckResult.UpToDate -> {
+                    NotificationCenter.clearUpdateAvailable(this@SettingsActivity)
                     tvUpdateStatus.text = "Al día (v${result.currentVersion})"
                     toast("Ya tienes la última versión (v${result.currentVersion})")
                 }
                 is GitHubUpdateManager.UpdateCheckResult.UpdateAvailable -> {
+                    NotificationCenter.setUpdateAvailable(
+                        this@SettingsActivity,
+                        versionName = result.release.versionName,
+                        notes = result.release.notes,
+                        apkUrl = result.release.apkUrl,
+                        apkName = result.release.apkName,
+                        apkSizeBytes = result.release.apkSizeBytes
+                    )
                     tvUpdateStatus.text = "Disponible v${result.release.versionName}"
                     IptvDialogHelper.showAppUpdateDialog(
                         this@SettingsActivity,
