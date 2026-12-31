@@ -428,11 +428,12 @@ class MainActivity : AppCompatActivity() {
         val index = adapter.indexOf(channelId)
         val target = if (index >= 0) index else 0
         rvLivePanelChannels.scrollToPosition(target)
-        rvLivePanelChannels.post {
-            if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return@post
+        // Usar postOnAnimation y pequeño delay para asegurar layout completo
+        rvLivePanelChannels.postOnAnimationDelayed({
+            if (!isLiveChannelPanelOpen || isLiveCategoryPanelOpen) return@postOnAnimationDelayed
             val holder = rvLivePanelChannels.findViewHolderForAdapterPosition(target)
             if (holder != null) holder.itemView.requestFocus() else rvLivePanelChannels.requestFocus()
-        }
+        }, 50L)
     }
 
     private fun hideLiveChannelPanel(restoreFocus: Boolean = true) {
@@ -608,7 +609,10 @@ class MainActivity : AppCompatActivity() {
         if (osdRoot.visibility == View.VISIBLE) scheduleOsdHide()
         // Si el panel de canales está abierto, mover el foco al nuevo canal
         if (isLiveChannelPanelOpen) {
-            focusLiveChannelPanelRow(next.id)
+            // Usar postOnAnimation para asegurar que el RecyclerView se haya actualizado
+            rvLivePanelChannels.postOnAnimation {
+                focusLiveChannelPanelRow(next.id)
+            }
         }
     }
 
