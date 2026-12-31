@@ -18,6 +18,12 @@ android {
         .get()
         .trim()
         .replace("\"", "")
+    val githubToken = providers.gradleProperty("github.token")
+        .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+        .orElse("")
+        .get()
+        .trim()
+        .replace("\"", "")
 
     defaultConfig {
         applicationId = "com.example.tvsmart"
@@ -27,6 +33,7 @@ android {
         versionName = "1.1"
         buildConfigField("String", "GITHUB_OWNER", "\"$githubOwner\"")
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
+        buildConfigField("String", "GITHUB_TOKEN", "\"$githubToken\"")
     }
 
     val keystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull

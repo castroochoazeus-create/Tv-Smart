@@ -54,6 +54,19 @@ object GitHubUpdateManager {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
+                    .apply {
+                        val token = BuildConfig.GITHUB_TOKEN
+                        if (token.isNotBlank()) {
+                            header("Authorization", "Bearer $token")
+                        }
+                    }
+                    .build()
+                chain.proceed(request)
+            }
             .build()
     }
 
@@ -63,6 +76,19 @@ object GitHubUpdateManager {
             .readTimeout(120, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Accept", "application/octet-stream")
+                    .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
+                    .apply {
+                        val token = BuildConfig.GITHUB_TOKEN
+                        if (token.isNotBlank()) {
+                            header("Authorization", "Bearer $token")
+                        }
+                    }
+                    .build()
+                chain.proceed(request)
+            }
             .build()
     }
 
@@ -113,8 +139,6 @@ object GitHubUpdateManager {
             val url = "https://api.github.com/repos/${githubOwner()}/${githubRepo()}/releases/latest"
             val request = Request.Builder()
                 .url(url)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
                 .build()
 
             try {
@@ -165,8 +189,6 @@ object GitHubUpdateManager {
 
             val request = Request.Builder()
                 .url(release.apkUrl)
-                .header("Accept", "application/octet-stream")
-                .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
                 .build()
 
             downloadClient.newCall(request).execute().use { response ->
