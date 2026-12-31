@@ -50,6 +50,13 @@ object GitHubUpdateManager {
         data class Error(val message: String) : UpdateCheckResult()
     }
 
+    /** Valida si el token tiene formato válido de GitHub (ghp_, github_pat_, gho_, ghu_, ghs_, ghr_). */
+    private fun isValidGitHubToken(token: String): Boolean {
+        return token.startsWith("ghp_") || token.startsWith("github_pat_") ||
+               token.startsWith("gho_") || token.startsWith("ghu_") ||
+               token.startsWith("ghs_") || token.startsWith("ghr_")
+    }
+
     private val apiClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -60,7 +67,7 @@ object GitHubUpdateManager {
                     .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
                     .apply {
                         val token = BuildConfig.GITHUB_TOKEN
-                        if (token.isNotBlank()) {
+                        if (token.isNotBlank() && isValidGitHubToken(token)) {
                             header("Authorization", "Bearer $token")
                         }
                     }
@@ -82,7 +89,7 @@ object GitHubUpdateManager {
                     .header("User-Agent", "TvSmart-AndroidTV/${BuildConfig.VERSION_NAME}")
                     .apply {
                         val token = BuildConfig.GITHUB_TOKEN
-                        if (token.isNotBlank()) {
+                        if (token.isNotBlank() && isValidGitHubToken(token)) {
                             header("Authorization", "Bearer $token")
                         }
                     }
