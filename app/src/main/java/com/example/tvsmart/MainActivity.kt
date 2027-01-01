@@ -96,6 +96,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnFullscreen: ImageButton
     private lateinit var btnArrowUp: ImageButton
     private lateinit var btnArrowDown: ImageButton
+    private var pendingChannelFocusPosition = RecyclerView.NO_POSITION
 
     // EPG Views in Player Overlay
     private lateinit var tvEpgCurrentTitle: TextView
@@ -835,7 +836,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSearch() {
-        IptvDialogHelper.showRealtimeSearch(this, liveChannels) { channel -> playFromOutside(channel) }
+        IptvDialogHelper.showRealtimeSearch(
+            this,
+            liveChannels,
+            onDismiss = { restoreMainPlayerFocus() }
+        ) { channel -> playFromOutside(channel) }
     }
 
     /** Reproduce un canal elegido desde búsqueda/favoritos/historial. */
@@ -872,6 +877,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showItems(items: List<ChannelItem>) {
         displayedItems = items
+        pendingChannelFocusPosition = RecyclerView.NO_POSITION
         channelAdapter.setChannels(items)
         channelAdapter.updateSelectedChannel(currentChannel?.id.orEmpty())
         rvChannels.scrollToPosition(0)
@@ -1296,9 +1302,13 @@ class MainActivity : AppCompatActivity() {
         rvChannels.setHasFixedSize(true)
         rvChannels.itemAnimator = null
         rvChannels.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        rvChannels.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyPendingMainChannelFocus()
+        }
         rvChannels.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    applyPendingMainChannelFocus()
                     if (currentFocus == null || !isFocusInChannelList()) {
                         val index = channelAdapter.indexOf(currentChannel?.id).coerceAtLeast(0)
                         recyclerView.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus()
@@ -2308,9 +2318,16 @@ class MainActivity : AppCompatActivity() {
             }
         } else if (!isFullscreen && event.action == KeyEvent.ACTION_DOWN) {
             // ◄ desde la lista de canales (o sus flechas) siempre devuelve el foco al reproductor.
+            if (isFocusInMainChannelList() &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+            ) {
+                moveMainChannelFocus(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                return true
+            }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && isFocusInChannelList() &&
                 playerCardContainer.visibility == View.VISIBLE && playerCardContainer.isFocusable
             ) {
+                pendingChannelFocusPosition = RecyclerView.NO_POSITION
                 playerCardContainer.requestFocus()
                 return true
             }
@@ -2331,6 +2348,85 @@ class MainActivity : AppCompatActivity() {
             view = view.parent as? View
         }
         return false
+    }
+
+    private fun isFocusInMainChannelList(): Boolean {
+        if (!::rvChannels.isInitialized) return false
+        var view: View? = currentFocus
+        while (view != null) {
+            if (view === rvChannels) return true
+            view = view.parent as? View
+        }
+        return false
+    }
+
+    private fun currentMainChannelFocusedPosition(): Int {
+        val focus = rvChannels.findFocus() ?: return RecyclerView.NO_POSITION
+        if (focus === rvChannels) return RecyclerView.NO_POSITION
+        var view: View? = focus
+        while (view != null && view.parent !== rvChannels) {
+            view = view.parent as? View
+        }
+        val child = view ?: return RecyclerView.NO_POSITION
+        return rvChannels.getChildAdapterPosition(child)
+    }
+
+    private fun moveMainChannelFocus(delta: Int) {
+        if (channelAdapter.itemCount == 0) return
+        val focused = currentMainChannelFocusedPosition()
+        val base = when {
+            pendingChannelFocusPosition != RecyclerView.NO_POSITION -> pendingChannelFocusPosition
+            focused != RecyclerView.NO_POSITION -> focused
+            else -> {
+                val index = channelAdapter.indexOf(currentChannel?.id)
+                if (index >= 0) index else 0
+            }
+        }
+        val target = (base + delta).coerceIn(0, channelAdapter.itemCount - 1)
+        if (target == base) return
+        focusMainChannelIndex(target, delta)
+    }
+
+    private fun focusMainChannelIndex(target: Int, delta: Int) {
+        val holder = rvChannels.findViewHolderForAdapterPosition(target)
+        if (holder != null) {
+            pendingChannelFocusPosition = RecyclerView.NO_POSITION
+            holder.itemView.requestFocus()
+            return
+        }
+        val lm = rvChannels.layoutManager as? LinearLayoutManager ?: return
+        pendingChannelFocusPosition = target
+        val rowHeight = rvChannels.getChildAt(0)?.height?.takeIf { it > 0 }
+            ?: (44 * resources.displayMetrics.density).toInt()
+        val offset = if (delta > 0) (rvChannels.height - rowHeight).coerceAtLeast(0) else 0
+        lm.scrollToPositionWithOffset(target, offset)
+        rvChannels.post { applyPendingMainChannelFocus() }
+    }
+
+    private fun applyPendingMainChannelFocus() {
+        val target = pendingChannelFocusPosition
+        if (target == RecyclerView.NO_POSITION) return
+        if (catalogMode || isDestacadosActive()) {
+            pendingChannelFocusPosition = RecyclerView.NO_POSITION
+            return
+        }
+        val holder = rvChannels.findViewHolderForAdapterPosition(target) ?: return
+        pendingChannelFocusPosition = RecyclerView.NO_POSITION
+        holder.itemView.requestFocus()
+    }
+
+    private fun focusMainPlayerIfDashboard() {
+        if (isFinishing || isDestroyed) return
+        if (isFullscreen || catalogMode || isDestacadosActive() || isLiveChannelPanelOpen) return
+        pendingChannelFocusPosition = RecyclerView.NO_POSITION
+        if (playerCardContainer.visibility == View.VISIBLE && playerCardContainer.isFocusable) {
+            playerCardContainer.requestFocus()
+        }
+    }
+
+    private fun restoreMainPlayerFocus() {
+        if (!::playerCardContainer.isInitialized) return
+        playerCardContainer.post { focusMainPlayerIfDashboard() }
     }
 
     private fun toast(message: String) {
@@ -2380,6 +2476,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         updateBackgroundAnimation()
+        restoreMainPlayerFocus()
     }
 
     override fun onPause() {

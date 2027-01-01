@@ -343,6 +343,7 @@ object IptvDialogHelper {
     fun showRealtimeSearch(
         context: Context,
         channels: List<ChannelItem>,
+        onDismiss: (() -> Unit)? = null,
         onChannelSelected: (ChannelItem) -> Unit
     ) {
         val dialog = Dialog(context)
@@ -375,6 +376,7 @@ object IptvDialogHelper {
             dismissed = true
             backdropJob?.cancel()
             scope.cancel()
+            onDismiss?.invoke()
         }
 
         val liveItems = channels.filter { it.isLive }
