@@ -158,6 +158,11 @@ class PlayerRecovery(
             lastReportedPosition = -1L
             positionStallSince = 0L
             lastVideoFrameAt = SystemClock.elapsedRealtime()
+        } else if (playbackState == Player.STATE_ENDED && isLive() && currentUrl != null) {
+            // En directo el servidor puede cerrar la conexión tras varios minutos; si el flujo
+            // termina sin error, ExoPlayer queda en STATE_ENDED y la imagen se congela.
+            onStatus("Reconectando canal…")
+            scheduleRetry()
         }
     }
 

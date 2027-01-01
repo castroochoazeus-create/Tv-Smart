@@ -273,10 +273,10 @@ class MainActivity : AppCompatActivity() {
     private fun isLivePlaybackActive(): Boolean =
         currentChannel != null && !catalogMode && !destacadosMode
 
-    /** Pausa la nieve animada durante la reproducción o pantallas que la cubren. */
+    /** Pausa la nieve animada solo en las pantallas que la cubren; sigue activa junto al reproductor central. */
     private fun updateBackgroundAnimation() {
         if (!::christmasSnowView.isInitialized || isFinishing || isDestroyed) return
-        val stop = isFullscreen || catalogMode || destacadosMode || exoPlayer?.isPlaying == true
+        val stop = isFullscreen || catalogMode || destacadosMode
         if (stop) christmasSnowView.stopAnimation() else christmasSnowView.startAnimation()
     }
 
@@ -1859,7 +1859,6 @@ class MainActivity : AppCompatActivity() {
         isUpdateDialogShowing = true
         IptvDialogHelper.showAppUpdateDialog(
             context = this,
-            currentVersion = GitHubUpdateManager.currentVersionName(this),
             release = release,
             allowSkip = true,
             onDismiss = {

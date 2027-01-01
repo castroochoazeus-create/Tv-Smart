@@ -886,7 +886,6 @@ object IptvDialogHelper {
                     base.dialog.dismiss()
                     showAppUpdateDialog(
                         context,
-                        GitHubUpdateManager.currentVersionName(context),
                         updateRelease,
                         allowSkip = true
                     )
@@ -1763,7 +1762,6 @@ object IptvDialogHelper {
      */
     fun showAppUpdateDialog(
         context: Context,
-        currentVersion: String,
         release: GitHubUpdateManager.ReleaseInfo,
         allowSkip: Boolean = false,
         onDismiss: (() -> Unit)? = null
@@ -1776,20 +1774,21 @@ object IptvDialogHelper {
         var downloadedApk: File? = null
 
         base.icon.setImageResource(R.drawable.ic_notifications)
-        base.title.text = "Nueva actualización disponible"
-        val sizeLabel = GitHubUpdateManager.formatSizeMb(release.apkSizeBytes)
-        base.message.text = "Versión instalada: v$currentVersion  →  Disponible: v${release.versionName}\n" +
-            "Paquete: ${release.apkName} ($sizeLabel)"
+        base.title.text = "Nueva versión disponible"
+        base.message.text = "Versión v${release.versionName}"
 
         base.container.removeAllViews()
-        val (notesScroll, notesList) = scrollList(context, 150)
-        notesList.addView(TextView(context).apply {
-            text = release.notes
-            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-            textSize = 12f
-            setLineSpacing(dpToPx(context, 2).toFloat(), 1f)
-        })
-        base.container.addView(notesScroll)
+        val notes = release.notes.trim()
+        if (notes.isNotEmpty()) {
+            val (notesScroll, notesList) = scrollList(context, 150)
+            notesList.addView(TextView(context).apply {
+                text = notes
+                setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+                textSize = 12f
+                setLineSpacing(dpToPx(context, 2).toFloat(), 1f)
+            })
+            base.container.addView(notesScroll)
+        }
 
         val progressBar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -1821,7 +1820,7 @@ object IptvDialogHelper {
         fun launchInstaller(apkFile: File) {
             if (!GitHubUpdateManager.canInstallPackages(context)) {
                 statusView.visibility = View.VISIBLE
-                statusView.text = "Autoriza «Instalar aplicaciones desconocidas» para Smart IPTV y luego pulsa «Instalar ahora»."
+                statusView.text = "Autoriza «Instalar aplicaciones desconocidas» y luego pulsa «Instalar ahora»."
                 base.btnPositive.isEnabled = true
                 base.btnPositive.text = "Instalar ahora"
                 try {
@@ -1866,7 +1865,7 @@ object IptvDialogHelper {
             progressBar.isIndeterminate = release.apkSizeBytes <= 0L
             progressBar.progress = 0
             statusView.visibility = View.VISIBLE
-            statusView.text = "Conectando con GitHub…"
+            statusView.text = "Conectando…"
 
             downloadJob = scope.launch {
                 val result = GitHubUpdateManager.downloadApk(context, release) { percent, downloaded, total ->

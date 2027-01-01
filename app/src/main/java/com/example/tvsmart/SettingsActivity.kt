@@ -651,7 +651,6 @@ class SettingsActivity : AppCompatActivity() {
                     tvUpdateStatus.text = "Disponible v${result.release.versionName}"
                     IptvDialogHelper.showAppUpdateDialog(
                         this@SettingsActivity,
-                        result.currentVersion,
                         result.release,
                         allowSkip = false
                     )
