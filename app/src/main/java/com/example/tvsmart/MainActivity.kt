@@ -249,7 +249,6 @@ class MainActivity : AppCompatActivity() {
         // Diagnóstico global: la ventana se muestre en todas las pantallas y se
         // oculte al restablecerse. Aquí se aporta el estado del canal y la
         // acción de reanudar al recuperar la conexión.
-        ConnectionDiagnostics.setAppStatusProvider { describeAppStatus() }
         ConnectionDiagnostics.setPlaybackHealthyProvider {
             val player = exoPlayer
             player != null && player.playerError == null &&
@@ -1701,16 +1700,6 @@ class MainActivity : AppCompatActivity() {
         playerView.player = player
     }
 
-    private fun describeAppStatus(): String {
-        val channel = currentChannel?.name
-        val player = exoPlayer
-        return when {
-            channel == null -> "Funcionando · sin canal en reproducción"
-            player?.isPlaying == true -> "Funcionando · reproduciendo «$channel»"
-            else -> "Funcionando · reconectando «$channel»…"
-        }
-    }
-
     /**
      * Pide al monitor global una comprobación de red + servidor. El monitor decide
      * si hay fallo real y muestra la ventana de diagnóstico en la pantalla actual.
@@ -2533,7 +2522,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        ConnectionDiagnostics.setAppStatusProvider(null)
         ConnectionDiagnostics.setPlaybackHealthyProvider(null)
         ConnectionDiagnostics.setOnRestored {}
         favoritesJob?.cancel()

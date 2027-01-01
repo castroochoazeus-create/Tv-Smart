@@ -259,25 +259,4 @@
                 android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
-
-    <!-- Dónde está el fallo -->
-    <TextView
-        android:id="@+id/tv_chain_verdict"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="center"
-        android:text="Comprobando enlace…"
-        android:textColor="@color/text_secondary"
-        android:textSize="12.5sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/tv_chain_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center"
-        android:textColor="@color/text_secondary"
-        android:textSize="11sp" />
 </LinearLayout>

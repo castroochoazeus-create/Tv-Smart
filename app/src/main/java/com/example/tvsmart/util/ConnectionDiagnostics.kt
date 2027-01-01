@@ -46,9 +46,6 @@ object ConnectionDiagnostics {
     private var currentActivityRef: WeakReference<Activity>? = null
     private var diagnosticsHandle: IptvDialogHelper.DiagnosticsHandle? = null
 
-    /** Estado del equipo para el nodo «Equipo» del diagrama. Lo aporta MainActivity cuando existe. */
-    private var appStatusProvider: (() -> String)? = null
-
     /** Indica si la reproducción está activa y estable; evita sondear la red mientras se ve TV. */
     private var playbackHealthyProvider: (() -> Boolean)? = null
 
@@ -107,11 +104,6 @@ object ConnectionDiagnostics {
         startPeriodicCheck(app)
     }
 
-    /** MainActivity aporta el estado real del canal en reproducción. */
-    fun setAppStatusProvider(provider: (() -> String)?) {
-        appStatusProvider = provider
-    }
-
     /** MainActivity indica si hay reproducción activa sin errores. */
     fun setPlaybackHealthyProvider(provider: (() -> Boolean)?) {
         playbackHealthyProvider = provider
@@ -124,9 +116,6 @@ object ConnectionDiagnostics {
     fun setOnRestored(callback: () -> Unit) {
         onRestored = callback
     }
-
-    private fun appStatus(): String =
-        appStatusProvider?.invoke() ?: "Funcionando"
 
     // ---------------------------------------------------------------------------------------
     // Disparadores
@@ -260,7 +249,6 @@ object ConnectionDiagnostics {
                 diagnosticsHandle = IptvDialogHelper.showConnectionDiagnostics(
                     context = current,
                     reason = reason,
-                    appStatus = { try { appStatus() } catch (_: Throwable) { "Funcionando" } },
                     onRestored = {
                         offlineReason = null
                         try { onRestored() } catch (_: Throwable) {}

@@ -1,5 +1,6 @@
 package com.example.tvsmart.dialogs
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -14,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.animation.LinearInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -984,7 +986,6 @@ object IptvDialogHelper {
     fun showConnectionDiagnostics(
         context: Context,
         reason: String,
-        appStatus: () -> String,
         onRestored: () -> Unit,
         onDismissed: () -> Unit = {}
     ): DiagnosticsHandle {
@@ -1000,14 +1001,6 @@ object IptvDialogHelper {
 
         val chainView = LayoutInflater.from(context).inflate(R.layout.view_connection_chain, base.container, false)
         base.container.addView(chainView)
-
-        val footer = TextView(context).apply {
-            textSize = 11.5f
-            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-            setPadding(dpToPx(context, 4), dpToPx(context, 6), 0, 0)
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-        }
-        base.container.addView(footer)
 
         fun colorFor(level: NetworkDiagnostics.Level): Int = when (level) {
             NetworkDiagnostics.Level.OK -> 0xFF4CAF50.toInt()
@@ -1041,9 +1034,13 @@ object IptvDialogHelper {
             } catch (_: Throwable) {}
         }
 
-        fun styleLink(lineId: Int, crossId: Int, level: NetworkDiagnostics.Level) {
+        fun styleLink(lineId: Int, crossId: Int, level: NetworkDiagnostics.Level?) {
             try {
-                val color = colorFor(level)
+                val color = if (level == null) {
+                    ContextCompat.getColor(context, R.color.accent_primary)
+                } else {
+                    colorFor(level)
+                }
                 chainView.findViewById<View>(lineId)?.setBackgroundColor(color)
                 val cross = chainView.findViewById<TextView>(crossId)
                 when (level) {
@@ -1062,25 +1059,38 @@ object IptvDialogHelper {
             } catch (_: Throwable) {}
         }
 
-        fun appStatusText(): String = try {
-            appStatus().trim().ifEmpty { "Equipo operativo" }
-        } catch (_: Throwable) {
-            "Equipo operativo"
+        val linkViews = listOf<View?>(
+            chainView.findViewById(R.id.link_app_router),
+            chainView.findViewById(R.id.link_router_internet),
+            chainView.findViewById(R.id.link_internet_server)
+        )
+        var linkAnimator: ValueAnimator? = null
+
+        fun startLinkLoading() {
+            linkAnimator?.cancel()
+            linkAnimator = ValueAnimator.ofFloat(0f, linkViews.size.toFloat()).apply {
+                duration = 1_200L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener { animator ->
+                    val phase = animator.animatedValue as Float
+                    linkViews.forEachIndexed { index, link ->
+                        val pulse = (1f - kotlin.math.abs(phase - index)).coerceIn(0f, 1f)
+                        link?.alpha = 0.25f + 0.75f * pulse
+                    }
+                }
+                start()
+            }
         }
 
-        fun updateFooter(retrying: Boolean) {
-            val status = appStatusText()
-            footer.text = if (retrying) {
-                "$status\nReintentando conexión automáticamente cada 5 segundos…"
-            } else {
-                "$status\nComprobando equipo, módem, Internet y servidor…"
-            }
+        fun stopLinkLoading() {
+            linkAnimator?.cancel()
+            linkAnimator = null
+            linkViews.forEach { it?.alpha = 1f }
         }
 
         fun paintChain(report: NetworkDiagnostics.Report?) {
             try {
-                val verdict = chainView.findViewById<TextView>(R.id.tv_chain_verdict)
-                val detail = chainView.findViewById<TextView>(R.id.tv_chain_detail)
                 if (report == null) {
                     styleNode(
                         R.id.node_app_circle, R.id.iv_node_app_icon, R.id.node_app_status,
@@ -1098,13 +1108,12 @@ object IptvDialogHelper {
                         R.id.node_server_circle, R.id.iv_node_server_icon, R.id.node_server_status,
                         NetworkDiagnostics.Level.WARN
                     )
+                    styleLink(R.id.link_app_router, R.id.link_app_router_cross, null)
+                    styleLink(R.id.link_router_internet, R.id.link_router_internet_cross, null)
+                    styleLink(R.id.link_internet_server, R.id.link_internet_server_cross, null)
                     base.icon.imageTintList = ColorStateList.valueOf(
-                        ContextCompat.getColor(context, R.color.text_secondary)
+                        ContextCompat.getColor(context, R.color.accent_primary)
                     )
-                    verdict?.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-                    verdict?.text = "Comprobando enlace…"
-                    detail?.text = "Verificando equipo, módem, Internet y servidor…"
-                    detail?.visibility = View.VISIBLE
                     return
                 }
                 styleNode(
@@ -1126,50 +1135,23 @@ object IptvDialogHelper {
                 styleLink(R.id.link_app_router, R.id.link_app_router_cross, report.modem.level)
                 styleLink(R.id.link_router_internet, R.id.link_router_internet_cross, report.internet.level)
                 styleLink(R.id.link_internet_server, R.id.link_internet_server_cross, report.server.level)
-
-                val results = listOf(report.equipment, report.modem, report.internet, report.server)
-                val failure = results.firstOrNull { it.level == NetworkDiagnostics.Level.FAIL }
-                val warning = results.firstOrNull { it.level == NetworkDiagnostics.Level.WARN }
-                if (!report.hasFailure) {
-                    val stateColor = colorFor(
-                        if (report.allVerified) NetworkDiagnostics.Level.OK else NetworkDiagnostics.Level.WARN
-                    )
-                    verdict?.setTextColor(stateColor)
-                    verdict?.text = if (report.allVerified) {
-                        "Todos los enlaces verificados"
-                    } else {
-                        "Conexión activa con advertencias"
-                    }
-                    base.icon.imageTintList = ColorStateList.valueOf(stateColor)
-                    detail?.text = warning?.detail.orEmpty()
-                    detail?.visibility = if (warning != null) View.VISIBLE else View.GONE
-                } else {
-                    val failColor = colorFor(NetworkDiagnostics.Level.FAIL)
-                    verdict?.setTextColor(failColor)
-                    verdict?.text = when {
-                        report.equipment.level == NetworkDiagnostics.Level.FAIL ->
-                            "Fallo en: Equipo (red local del TV)"
-                        report.modem.level == NetworkDiagnostics.Level.FAIL ->
-                            "Fallo en: Módem/Router (Equipo ↔ Router)"
-                        report.internet.level == NetworkDiagnostics.Level.FAIL ->
-                            "Fallo en: Internet (Router ↔ Internet)"
-                        else -> "Fallo en: Servidor IPTV (Internet ↔ Servidor)"
-                    }
-                    base.icon.imageTintList = ColorStateList.valueOf(failColor)
-                    detail?.text = failure?.detail.orEmpty()
-                    detail?.visibility = if (failure?.detail.isNullOrBlank()) View.GONE else View.VISIBLE
+                val stateLevel = when {
+                    report.hasFailure -> NetworkDiagnostics.Level.FAIL
+                    report.allVerified -> NetworkDiagnostics.Level.OK
+                    else -> NetworkDiagnostics.Level.WARN
                 }
+                base.icon.imageTintList = ColorStateList.valueOf(colorFor(stateLevel))
             } catch (_: Throwable) {}
         }
 
         paintChain(null)
-        updateFooter(retrying = false)
 
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         var loop: Job? = null
 
         fun start() {
             loop?.cancel()
+            startLinkLoading()
             loop = scope.launch {
                 while (true) {
                     try {
@@ -1177,7 +1159,6 @@ object IptvDialogHelper {
                         val act = context as? Activity
                         if (act != null && (act.isFinishing || act.isDestroyed)) break
 
-                        updateFooter(retrying = true)
                         val report = NetworkDiagnostics.runFullCheck(context)
 
                         if (!base.dialog.isShowing) break
@@ -1186,14 +1167,13 @@ object IptvDialogHelper {
                         paintChain(report)
 
                         if (report.allOk) {
+                            stopLinkLoading()
                             base.message.text = "✅ Conexión restablecida. Reanudando la reproducción…"
-                            footer.text = "${appStatusText()}\nConexión restablecida"
                             try { onRestored() } catch (_: Throwable) {}
                             delay(1_200L)
                             try { if (base.dialog.isShowing) base.dialog.dismiss() } catch (_: Throwable) {}
                             return@launch
                         }
-                        updateFooter(retrying = true)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Throwable) {
@@ -1207,9 +1187,11 @@ object IptvDialogHelper {
         base.dialog.setCancelable(false)
         base.dialog.setCanceledOnTouchOutside(false)
         try {
-            base.dialog.window?.setLayout(dpToPx(context, 390), ViewGroup.LayoutParams.WRAP_CONTENT)
+            base.dialog.window?.setLayout(dpToPx(context, 420), ViewGroup.LayoutParams.WRAP_CONTENT)
         } catch (_: Throwable) {}
         base.dialog.setOnDismissListener {
+            linkAnimator?.cancel()
+            linkAnimator = null
             scope.cancel()
             try { onDismissed() } catch (_: Throwable) {}
         }
