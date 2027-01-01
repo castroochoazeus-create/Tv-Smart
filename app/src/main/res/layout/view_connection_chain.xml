@@ -28,6 +28,7 @@
                 android:background="@drawable/bg_diag_node">
 
                 <ImageView
+                    android:id="@+id/iv_node_app_icon"
                     android:layout_width="26dp"
                     android:layout_height="26dp"
                     android:layout_gravity="center"
@@ -95,6 +96,7 @@
                 android:background="@drawable/bg_diag_node">
 
                 <ImageView
+                    android:id="@+id/iv_node_router_icon"
                     android:layout_width="26dp"
                     android:layout_height="26dp"
                     android:layout_gravity="center"
@@ -162,6 +164,7 @@
                 android:background="@drawable/bg_diag_node">
 
                 <ImageView
+                    android:id="@+id/iv_node_internet_icon"
                     android:layout_width="26dp"
                     android:layout_height="26dp"
                     android:layout_gravity="center"
@@ -229,6 +232,7 @@
                 android:background="@drawable/bg_diag_node">
 
                 <ImageView
+                    android:id="@+id/iv_node_server_icon"
                     android:layout_width="26dp"
                     android:layout_height="26dp"
                     android:layout_gravity="center"
@@ -267,4 +271,13 @@
         android:textColor="@color/text_secondary"
         android:textSize="12.5sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_chain_detail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp" />
 </LinearLayout>

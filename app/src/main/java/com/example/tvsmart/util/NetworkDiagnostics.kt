@@ -51,18 +51,43 @@ object NetworkDiagnostics {
     data class CheckResult(val level: Level, val detail: String)
 
     data class Report(
+        val equipment: CheckResult,
         val modem: CheckResult,
         val internet: CheckResult,
         val server: CheckResult
     ) {
+        /** Hay al menos un enlace caído. */
+        val hasFailure: Boolean
+            get() = equipment.level == Level.FAIL ||
+                modem.level == Level.FAIL ||
+                internet.level == Level.FAIL ||
+                server.level == Level.FAIL
+
+        /** La conexión es funcional (sin enlaces caídos; puede haber avisos de lentitud). */
         val allOk: Boolean
-            get() = modem.level != Level.FAIL && internet.level == Level.OK && server.level != Level.FAIL
+            get() = !hasFailure
+
+        /** Todos los enlaces respondieron sin advertencias. */
+        val allVerified: Boolean
+            get() = equipment.level == Level.OK &&
+                modem.level == Level.OK &&
+                internet.level == Level.OK &&
+                server.level == Level.OK
     }
 
-    /** Ejecuta las tres pruebas en segundo plano. No envía credenciales a ningún sitio. */
+    /** Ejecuta las pruebas en segundo plano. No envía credenciales a ningún sitio. */
     suspend fun runFullCheck(context: Context): Report = withContext(Dispatchers.IO) {
+        val equipment = try {
+            checkEquipment(context)
+        } catch (e: Throwable) {
+            CheckResult(Level.WARN, "Comprobación del equipo omitida (${e.javaClass.simpleName})")
+        }
         val modem = try {
-            checkModem(context)
+            if (equipment.level == Level.FAIL) {
+                CheckResult(Level.FAIL, "No disponible (equipo sin conexión de red)")
+            } else {
+                checkModem(context)
+            }
         } catch (e: Throwable) {
             CheckResult(Level.WARN, "Comprobación de módem omitida (${e.javaClass.simpleName})")
         }
@@ -84,7 +109,27 @@ object NetworkDiagnostics {
         } catch (e: Throwable) {
             CheckResult(Level.FAIL, "El servidor no responde (${e.javaClass.simpleName})")
         }
-        Report(modem, internet, server)
+        Report(equipment, modem, internet, server)
+    }
+
+    private fun checkEquipment(context: Context): CheckResult {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return CheckResult(Level.FAIL, "Sin servicio de conectividad en el equipo")
+            val network = cm.activeNetwork
+                ?: return CheckResult(Level.FAIL, "Equipo sin red: activa Wi-Fi o conecta el cable de red")
+            val caps = try { cm.getNetworkCapabilities(network) } catch (_: Throwable) { null }
+            val transport = when {
+                caps == null -> "red local"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "datos móviles"
+                else -> "red local"
+            }
+            CheckResult(Level.OK, "Equipo conectado por $transport")
+        } catch (e: Throwable) {
+            CheckResult(Level.FAIL, "Fallo de red en el equipo (${e.javaClass.simpleName})")
+        }
     }
 
     private fun checkModem(context: Context): CheckResult {
@@ -131,17 +176,18 @@ object NetworkDiagnostics {
             } catch (_: Throwable) {
                 false
             }
+            if (validated) return CheckResult(Level.OK, "Conectado a Internet")
             val reachable = PUBLIC_DNS.any { ip ->
                 try {
-                    probe(InetAddress.getByName(ip), listOf(53, 443), 2_000)
+                    probe(InetAddress.getByName(ip), listOf(53, 443), 1_500)
                 } catch (_: Throwable) {
                     false
                 }
             }
-            when {
-                reachable -> CheckResult(Level.OK, "Conectado a Internet")
-                validated -> CheckResult(Level.WARN, "Conexión inestable (las pruebas no responden)")
-                else -> CheckResult(Level.FAIL, "Sin Internet: el módem está conectado pero no hay servicio del proveedor")
+            if (reachable) {
+                CheckResult(Level.OK, "Conectado a Internet")
+            } else {
+                CheckResult(Level.FAIL, "Sin Internet: el módem está conectado pero no hay servicio del proveedor")
             }
         } catch (e: Throwable) {
             CheckResult(Level.FAIL, "Fallo al comprobar Internet (${e.javaClass.simpleName})")

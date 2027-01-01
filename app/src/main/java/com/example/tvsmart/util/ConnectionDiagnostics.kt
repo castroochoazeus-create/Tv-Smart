@@ -60,11 +60,11 @@ object ConnectionDiagnostics {
     private var periodicJob: Job? = null
     private var lastCheckAt = 0L
 
+    @Volatile
+    private var lastNetworkValidated: Boolean? = null
+
     /** Último fallo confirmado ( null = sin fallo visible). */
     private var offlineReason: String? = null
-
-    /** Cooldown tras cierre manual para no reabrir al instante. */
-    private var dismissedAt = 0L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -142,8 +142,6 @@ object ConnectionDiagnostics {
         val reason = "Se perdió la conexión de red. La reproducción se reanudará automáticamente al volver la conexión."
         offlineReason = reason
         showIfNeeded(reason)
-        // Además comprueba en segundo plano para pintar el diagrama con el detalle real.
-        maybeCheck(reason = reason, force = true)
     }
 
     /** Vuelta de la red: comprueba al instante; el diálogo se cierra si todo está bien. */
@@ -164,11 +162,6 @@ object ConnectionDiagnostics {
         diagnosticsHandle = null
     }
 
-    /** Registrado tras un cierre manual: no reabrir hasta el próximo sondeo. */
-    fun onManuallyDismissed() {
-        dismissedAt = SystemClock.elapsedRealtime()
-    }
-
     // ---------------------------------------------------------------------------------------
     // Comprobación
     // ---------------------------------------------------------------------------------------
@@ -178,6 +171,8 @@ object ConnectionDiagnostics {
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastCheckAt < CHECK_COOLDOWN_MS) return
         if (checkJob?.isActive == true) return
+        // La ventana visible ya repite sus propias comprobaciones cada 5 s.
+        if (diagnosticsHandle?.isShowing == true) return
         // Sin servidor configurado no hay nada que diagnosticar (el login lo explica).
         if (try {
                 com.example.tvsmart.xtream.XtreamManager.getSavedCredentials(app) == null
@@ -198,11 +193,13 @@ object ConnectionDiagnostics {
                 offlineReason = null
                 return@launch
             }
-            val effectiveReason = reason ?: when {
+            val effectiveReason = when {
+                report.equipment.level == NetworkDiagnostics.Level.FAIL ->
+                    "El equipo no tiene conexión de red. Revisa el Wi-Fi o el cable."
+                report.modem.level == NetworkDiagnostics.Level.FAIL ->
+                    "Se perdió la conexión con el módem/router."
                 report.internet.level == NetworkDiagnostics.Level.FAIL ->
                     "Se perdió la conexión a Internet."
-                report.modem.level == NetworkDiagnostics.Level.FAIL ->
-                    "Se perdió la conexión con el router."
                 else -> "El servidor IPTV no responde o está saturado."
             }
             offlineReason = effectiveReason
@@ -249,9 +246,7 @@ object ConnectionDiagnostics {
             }
             runCatching { existing.dismiss() }
             diagnosticsHandle = null
-            dismissedAt = 0L
         }
-        if (SystemClock.elapsedRealtime() - dismissedAt < DISMISS_RESHOW_DELAY_MS) return
         mainHandler.post {
             try {
                 val current = currentActivityRef?.get() ?: return@post
@@ -272,7 +267,6 @@ object ConnectionDiagnostics {
                     },
                     onDismissed = {
                         diagnosticsHandle = null
-                        if (offlineReason != null) onManuallyDismissed()
                     }
                 )
             } catch (_: Throwable) {
@@ -293,13 +287,48 @@ object ConnectionDiagnostics {
             .build()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) {
-                // Si queda otra red activa (p. ej. Wi-Fi → Ethernet) no hay corte real.
-                if (cm.activeNetwork != null) return
-                mainHandler.post { onNetworkLost() }
+                mainHandler.post {
+                    // Si queda otra red activa (p. ej. Wi-Fi → Ethernet) no hay corte real.
+                    val active = cm.activeNetwork
+                    val caps = active?.let {
+                        try { cm.getNetworkCapabilities(it) } catch (_: Throwable) { null }
+                    }
+                    if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true) {
+                        return@post
+                    }
+                    lastNetworkValidated = false
+                    onNetworkLost()
+                }
             }
 
             override fun onAvailable(network: Network) {
+                lastNetworkValidated = null
                 mainHandler.post { onNetworkAvailable() }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                val previous = lastNetworkValidated
+                lastNetworkValidated = validated
+                if (previous == validated) return
+                if (validated) {
+                    if (previous != null) mainHandler.post { onNetworkAvailable() }
+                } else if (previous == true) {
+                    mainHandler.post {
+                        if (diagnosticsHandle?.isShowing == true) {
+                            diagnosticsHandle?.refresh?.invoke()
+                        } else {
+                            maybeCheck(reason = "Se perdió la conexión a Internet.", force = true)
+                        }
+                    }
+                }
+            }
+
+            override fun onUnavailable() {
+                mainHandler.post {
+                    maybeCheck(reason = "Sin conexión de red.", force = true)
+                }
             }
         }
         try {
@@ -311,5 +340,4 @@ object ConnectionDiagnostics {
 
     private const val CHECK_COOLDOWN_MS = 20_000L
     private const val PERIODIC_INTERVAL_MS = 60_000L
-    private const val DISMISS_RESHOW_DELAY_MS = 12_000L
 }

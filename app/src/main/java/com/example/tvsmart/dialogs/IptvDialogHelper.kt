@@ -3,6 +3,7 @@ package com.example.tvsmart.dialogs
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -53,6 +54,7 @@ import com.example.tvsmart.xtream.XtreamManager
 import com.example.tvsmart.xtream.model.XtreamCategory
 import com.example.tvsmart.xtream.model.XtreamCredentials
 import com.example.tvsmart.xtream.model.XtreamServerProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -975,10 +977,9 @@ object IptvDialogHelper {
     }
 
     /**
-     * Ventana emergente compacta de diagnóstico cuando se pierde la red o el servidor.
-     * Muestra el diagrama Equipo ↔ Router ↔ Internet ↔ Servidor de forma reducida,
-     * reintenta automáticamente en segundo plano sin botones manuales y se cierra sola
-     * cuando la conexión se restablece.
+     * Ventana flotante de diagnóstico cuando se pierde la red o el servidor.
+     * Muestra el estado de Equipo, Módem/Router, Internet y Servidor con iconos
+     * que cambian de color, reintenta automáticamente y se cierra sola al restablecerse.
      */
     fun showConnectionDiagnostics(
         context: Context,
@@ -993,11 +994,10 @@ object IptvDialogHelper {
         base.message.text = reason
         base.container.removeAllViews()
 
-        // Oculta los botones de Cerrar y Reintentar para que el proceso sea 100% automático sin cerrar la app
+        // Sin botones manuales: la ventana se cierra sola al restablecerse la conexión.
         base.btnPositive.visibility = View.GONE
         base.btnClose.visibility = View.GONE
 
-        // Dibujo compacto de la cadena: nodos + enlaces
         val chainView = LayoutInflater.from(context).inflate(R.layout.view_connection_chain, base.container, false)
         base.container.addView(chainView)
 
@@ -1015,7 +1015,12 @@ object IptvDialogHelper {
             NetworkDiagnostics.Level.FAIL -> 0xFFFF5252.toInt()
         }
 
-        fun styleNode(circleId: Int, statusId: Int, level: NetworkDiagnostics.Level) {
+        fun styleNode(
+            circleId: Int,
+            iconId: Int,
+            statusId: Int,
+            level: NetworkDiagnostics.Level
+        ) {
             try {
                 val color = colorFor(level)
                 val circle = chainView.findViewById<android.widget.FrameLayout>(circleId)
@@ -1025,6 +1030,7 @@ object IptvDialogHelper {
                     setColor(Color.argb(38, Color.red(color), Color.green(color), Color.blue(color)))
                 }
                 circle?.background = drawable
+                chainView.findViewById<ImageView>(iconId)?.imageTintList = ColorStateList.valueOf(color)
                 val dot = chainView.findViewById<TextView>(statusId)
                 dot?.setTextColor(color)
                 dot?.text = when (level) {
@@ -1056,50 +1062,111 @@ object IptvDialogHelper {
             } catch (_: Throwable) {}
         }
 
+        fun appStatusText(): String = try {
+            appStatus().trim().ifEmpty { "Equipo operativo" }
+        } catch (_: Throwable) {
+            "Equipo operativo"
+        }
+
+        fun updateFooter(retrying: Boolean) {
+            val status = appStatusText()
+            footer.text = if (retrying) {
+                "$status\nReintentando conexión automáticamente cada 5 segundos…"
+            } else {
+                "$status\nComprobando equipo, módem, Internet y servidor…"
+            }
+        }
+
         fun paintChain(report: NetworkDiagnostics.Report?) {
             try {
+                val verdict = chainView.findViewById<TextView>(R.id.tv_chain_verdict)
+                val detail = chainView.findViewById<TextView>(R.id.tv_chain_detail)
                 if (report == null) {
-                    styleNode(R.id.node_app_circle, R.id.node_app_status, NetworkDiagnostics.Level.OK)
-                    styleNode(R.id.node_router_circle, R.id.node_router_status, NetworkDiagnostics.Level.WARN)
-                    styleNode(R.id.node_internet_circle, R.id.node_internet_status, NetworkDiagnostics.Level.WARN)
-                    styleNode(R.id.node_server_circle, R.id.node_server_status, NetworkDiagnostics.Level.WARN)
-                    chainView.findViewById<TextView>(R.id.tv_chain_verdict)?.setTextColor(
+                    styleNode(
+                        R.id.node_app_circle, R.id.iv_node_app_icon, R.id.node_app_status,
+                        NetworkDiagnostics.Level.WARN
+                    )
+                    styleNode(
+                        R.id.node_router_circle, R.id.iv_node_router_icon, R.id.node_router_status,
+                        NetworkDiagnostics.Level.WARN
+                    )
+                    styleNode(
+                        R.id.node_internet_circle, R.id.iv_node_internet_icon, R.id.node_internet_status,
+                        NetworkDiagnostics.Level.WARN
+                    )
+                    styleNode(
+                        R.id.node_server_circle, R.id.iv_node_server_icon, R.id.node_server_status,
+                        NetworkDiagnostics.Level.WARN
+                    )
+                    base.icon.imageTintList = ColorStateList.valueOf(
                         ContextCompat.getColor(context, R.color.text_secondary)
                     )
-                    chainView.findViewById<TextView>(R.id.tv_chain_verdict)?.text = "Comprobando enlace…"
+                    verdict?.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+                    verdict?.text = "Comprobando enlace…"
+                    detail?.text = "Verificando equipo, módem, Internet y servidor…"
+                    detail?.visibility = View.VISIBLE
                     return
                 }
-                styleNode(R.id.node_app_circle, R.id.node_app_status, NetworkDiagnostics.Level.OK)
-                styleNode(R.id.node_router_circle, R.id.node_router_status, report.modem.level)
-                styleNode(R.id.node_internet_circle, R.id.node_internet_status, report.internet.level)
-                styleNode(R.id.node_server_circle, R.id.node_server_status, report.server.level)
+                styleNode(
+                    R.id.node_app_circle, R.id.iv_node_app_icon, R.id.node_app_status,
+                    report.equipment.level
+                )
+                styleNode(
+                    R.id.node_router_circle, R.id.iv_node_router_icon, R.id.node_router_status,
+                    report.modem.level
+                )
+                styleNode(
+                    R.id.node_internet_circle, R.id.iv_node_internet_icon, R.id.node_internet_status,
+                    report.internet.level
+                )
+                styleNode(
+                    R.id.node_server_circle, R.id.iv_node_server_icon, R.id.node_server_status,
+                    report.server.level
+                )
                 styleLink(R.id.link_app_router, R.id.link_app_router_cross, report.modem.level)
                 styleLink(R.id.link_router_internet, R.id.link_router_internet_cross, report.internet.level)
                 styleLink(R.id.link_internet_server, R.id.link_internet_server_cross, report.server.level)
-                val verdict = chainView.findViewById<TextView>(R.id.tv_chain_verdict)
-                if (report.allOk) {
-                    verdict?.setTextColor(0xFF4CAF50.toInt())
-                    verdict?.text = "Todos los enlaces verificados"
+
+                val results = listOf(report.equipment, report.modem, report.internet, report.server)
+                val failure = results.firstOrNull { it.level == NetworkDiagnostics.Level.FAIL }
+                val warning = results.firstOrNull { it.level == NetworkDiagnostics.Level.WARN }
+                if (!report.hasFailure) {
+                    val stateColor = colorFor(
+                        if (report.allVerified) NetworkDiagnostics.Level.OK else NetworkDiagnostics.Level.WARN
+                    )
+                    verdict?.setTextColor(stateColor)
+                    verdict?.text = if (report.allVerified) {
+                        "Todos los enlaces verificados"
+                    } else {
+                        "Conexión activa con advertencias"
+                    }
+                    base.icon.imageTintList = ColorStateList.valueOf(stateColor)
+                    detail?.text = warning?.detail.orEmpty()
+                    detail?.visibility = if (warning != null) View.VISIBLE else View.GONE
                 } else {
-                    verdict?.setTextColor(0xFFFF5252.toInt())
+                    val failColor = colorFor(NetworkDiagnostics.Level.FAIL)
+                    verdict?.setTextColor(failColor)
                     verdict?.text = when {
+                        report.equipment.level == NetworkDiagnostics.Level.FAIL ->
+                            "Fallo en: Equipo (red local del TV)"
                         report.modem.level == NetworkDiagnostics.Level.FAIL ->
-                            "Fallo en: Router (Equipo ↔ Router)"
+                            "Fallo en: Módem/Router (Equipo ↔ Router)"
                         report.internet.level == NetworkDiagnostics.Level.FAIL ->
                             "Fallo en: Internet (Router ↔ Internet)"
-                        report.server.level == NetworkDiagnostics.Level.FAIL ->
-                            "Fallo en: Servidor IPTV (Internet ↔ Servidor)"
-                        else -> "Conexión inestable"
+                        else -> "Fallo en: Servidor IPTV (Internet ↔ Servidor)"
                     }
+                    base.icon.imageTintList = ColorStateList.valueOf(failColor)
+                    detail?.text = failure?.detail.orEmpty()
+                    detail?.visibility = if (failure?.detail.isNullOrBlank()) View.GONE else View.VISIBLE
                 }
             } catch (_: Throwable) {}
         }
 
         paintChain(null)
+        updateFooter(retrying = false)
 
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         var loop: Job? = null
-        var restored = false
 
         fun start() {
             loop?.cancel()
@@ -1110,7 +1177,7 @@ object IptvDialogHelper {
                         val act = context as? Activity
                         if (act != null && (act.isFinishing || act.isDestroyed)) break
 
-                        footer.text = "Reintentando conexión automáticamente…"
+                        updateFooter(retrying = true)
                         val report = NetworkDiagnostics.runFullCheck(context)
 
                         if (!base.dialog.isShowing) break
@@ -1120,18 +1187,17 @@ object IptvDialogHelper {
 
                         if (report.allOk) {
                             base.message.text = "✅ Conexión restablecida. Reanudando la reproducción…"
-                            footer.text = ""
-                            if (!restored) {
-                                restored = true
-                                try { onRestored() } catch (_: Throwable) {}
-                            }
+                            footer.text = "${appStatusText()}\nConexión restablecida"
+                            try { onRestored() } catch (_: Throwable) {}
                             delay(1_200L)
                             try { if (base.dialog.isShowing) base.dialog.dismiss() } catch (_: Throwable) {}
                             return@launch
                         }
-                        footer.text = "Reintentando automáticamente cada 5 segundos…"
+                        updateFooter(retrying = true)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Throwable) {
-                        // Previene cierres accidentales durante la comprobación de red
+                        // Mantiene el reintento automático si la comprobación falla de forma inesperada.
                     }
                     delay(5_000L)
                 }
