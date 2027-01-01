@@ -80,7 +80,7 @@ jobs:
           body: |
             Actualización de **Smart IPTV Player (Tv Smart)** `${{ steps.tag.outputs.name }}`.
 
-            Se realizaron mejoras en el rendimiento de la app.
+            Se corrigieron errores de navegación en la pantalla principal y las indicaciones de notificaciones.
 
             ${{ steps.build.outputs.note }}
           files: dist/*.apk
