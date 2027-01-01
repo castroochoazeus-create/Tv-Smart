@@ -509,6 +509,7 @@
                 android:clipToPadding="false"
                 android:descendantFocusability="afterDescendants"
                 android:nextFocusLeft="@+id/player_card_container"
+                android:nextFocusUp="@+id/btn_cast"
                 android:overScrollMode="never"
                 app:layout_constraintBottom_toTopOf="@id/btn_arrow_down"
                 app:layout_constraintEnd_toEndOf="parent"

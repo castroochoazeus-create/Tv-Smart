@@ -2324,6 +2324,11 @@ class MainActivity : AppCompatActivity() {
                 moveMainChannelFocus(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
                 return true
             }
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && isFocusInPlayerCard()) {
+                pendingChannelFocusPosition = RecyclerView.NO_POSITION
+                focusMainMenuTv()
+                return true
+            }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && isFocusInChannelList() &&
                 playerCardContainer.visibility == View.VISIBLE && playerCardContainer.isFocusable
             ) {
@@ -2360,6 +2365,32 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
+    private fun isFocusInPlayerCard(): Boolean {
+        if (!::playerCardContainer.isInitialized) return false
+        var view: View? = currentFocus
+        while (view != null) {
+            if (view === playerCardContainer) return true
+            view = view.parent as? View
+        }
+        return false
+    }
+
+    private fun focusMainMenuTv() {
+        if (!::rvMenu.isInitialized) return
+        val tvIndex = visibleMenuItems().indexOfFirst { it.id == "tv" }
+        val index = if (tvIndex >= 0) tvIndex else 0
+        val holder = rvMenu.findViewHolderForAdapterPosition(index)
+        if (holder != null) {
+            holder.itemView.requestFocus()
+            return
+        }
+        rvMenu.scrollToPosition(index)
+        rvMenu.post {
+            val target = rvMenu.findViewHolderForAdapterPosition(index)?.itemView ?: rvMenu
+            target.requestFocus()
+        }
+    }
+
     private fun currentMainChannelFocusedPosition(): Int {
         val focus = rvChannels.findFocus() ?: return RecyclerView.NO_POSITION
         if (focus === rvChannels) return RecyclerView.NO_POSITION
@@ -2383,7 +2414,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val target = (base + delta).coerceIn(0, channelAdapter.itemCount - 1)
-        if (target == base) return
+        if (target == base) {
+            if (delta < 0 && base == 0) {
+                pendingChannelFocusPosition = RecyclerView.NO_POSITION
+                findViewById<View>(R.id.btn_cast)?.requestFocus()
+            }
+            return
+        }
         focusMainChannelIndex(target, delta)
     }
 
