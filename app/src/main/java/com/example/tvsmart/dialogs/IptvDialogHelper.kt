@@ -862,12 +862,31 @@ object IptvDialogHelper {
         val base = createBaseDialog(context, large = true)
         base.icon.setImageResource(R.drawable.ic_notifications)
         base.title.text = context.getString(R.string.dialog_notifications_title)
-        base.message.text = "Buscando novedades…"
         base.container.removeAllViews()
         val (scroll, list) = scrollList(context, 300)
         base.container.addView(scroll)
+
+        val updateRelease = if (NotificationCenter.isUpdateAvailable(context)) {
+            NotificationCenter.getUpdateRelease(context)
+        } else null
+        if (updateRelease != null) {
+            list.addView(optionButton(context, "⬆️ Actualización disponible: v${updateRelease.versionName} · Actualizar") {
+                base.dialog.dismiss()
+                showAppUpdateDialog(
+                    context,
+                    updateRelease,
+                    allowSkip = true
+                )
+            })
+        }
+
+        val serverLines = mutableListOf<String>()
+        NotificationCenter.expiryWarning(context)?.let { serverLines += "⏳ $it" }
+        base.message.text = serverLines.joinToString("\n").ifBlank { "Buscando novedades…" }
+        base.message.visibility = View.VISIBLE
+
         base.dialog.show()
-        base.btnClose.requestFocus()
+        if (list.childCount > 0) list.getChildAt(0).requestFocus() else base.btnClose.requestFocus()
 
         val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         base.dialog.setOnDismissListener {
@@ -875,24 +894,8 @@ object IptvDialogHelper {
             onDismiss?.invoke()
         }
         scope.launch {
-            val lines = mutableListOf<String>()
+            val lines = serverLines.toMutableList()
             val online = isNetworkAvailable(context)
-
-            val updateRelease = if (NotificationCenter.isUpdateAvailable(context)) {
-                NotificationCenter.getUpdateRelease(context)
-            } else null
-            if (updateRelease != null) {
-                list.addView(optionButton(context, "⬆️ Actualización disponible: v${updateRelease.versionName} · Actualizar") {
-                    base.dialog.dismiss()
-                    showAppUpdateDialog(
-                        context,
-                        updateRelease,
-                        allowSkip = true
-                    )
-                })
-            }
-
-            NotificationCenter.expiryWarning(context)?.let { lines += "⏳ $it" }
             if (!online) lines += "📶 Sin conexión a Internet."
 
             val liveAlerts = if (online) NotificationCenter.checkNewEpisodes(context) else emptyList()
@@ -921,7 +924,10 @@ object IptvDialogHelper {
             }
             base.message.text = lines.joinToString("\n")
             base.message.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-            if (list.childCount > 0) list.getChildAt(0).requestFocus()
+            val focused = base.dialog.currentFocus
+            if (list.childCount > 0 && (focused == null || focused === base.btnClose)) {
+                list.getChildAt(0).requestFocus()
+            }
         }
     }
 

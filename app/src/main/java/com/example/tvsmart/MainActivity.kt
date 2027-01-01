@@ -812,12 +812,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btn_notifications_container).setOnClickListener {
-            IptvDialogHelper.showNotifications(
-                this,
-                onDismiss = { updateNotificationBadge() }
-            ) { media ->
-                startActivity(DetailsActivity.createIntent(this, media))
-            }
+            openNotifications()
         }
 
         findViewById<View>(R.id.btn_network).setOnClickListener { IptvDialogHelper.showNetwork(this) }
@@ -1782,6 +1777,7 @@ class MainActivity : AppCompatActivity() {
             delay(UPDATE_POLL_INITIAL_DELAY_MS)
             while (isActive) {
                 checkForAppUpdates()
+                updateNotificationBadge()
                 delay(UPDATE_POLL_TICK_MS)
             }
         }
@@ -1792,6 +1788,10 @@ class MainActivity : AppCompatActivity() {
                 // Consultar la API del servidor durante la reproducción en vivo puede agotar
                 // las conexiones del proveedor y cortar el canal; solo se actualiza en reposo.
                 if (!isLivePlaybackActive()) {
+                    try {
+                        XtreamManager.refreshActiveServerInfo(this@MainActivity)
+                    } catch (_: Throwable) {
+                    }
                     NotificationCenter.refreshEpisodeAlerts(this@MainActivity)
                     updateNotificationBadge()
                 }
@@ -1843,6 +1843,37 @@ class MainActivity : AppCompatActivity() {
         if (promptedUpdateVersion == release.versionName) return
         promptedUpdateVersion = release.versionName
         showUpdateAvailableDialog(release)
+    }
+
+    /** Abre la notificación pendiente o el centro de avisos del servidor. */
+    private fun openNotifications() {
+        if (isFinishing || isDestroyed) return
+        val release = if (NotificationCenter.isUpdateAvailable(this)) {
+            NotificationCenter.getUpdateRelease(this)
+        } else null
+        val expiry = NotificationCenter.expiryWarning(this)
+        val hasEpisodeAlerts = NotificationCenter.getEpisodeAlerts(this).isNotEmpty()
+        when {
+            release != null && expiry == null && !hasEpisodeAlerts -> {
+                showUpdateAvailableDialog(release)
+            }
+            release == null && expiry != null && !hasEpisodeAlerts -> {
+                IptvDialogHelper.showDialog(
+                    this,
+                    R.drawable.ic_notifications,
+                    "Aviso de cuenta",
+                    expiry
+                )
+            }
+            else -> {
+                IptvDialogHelper.showNotifications(
+                    this,
+                    onDismiss = { updateNotificationBadge() }
+                ) { media ->
+                    startActivity(DetailsActivity.createIntent(this, media))
+                }
+            }
+        }
     }
 
     /** Actualiza el indicador del icono de notificaciones (actualización o avisos del servidor). */
